@@ -112,6 +112,11 @@ jobs:
         working-directory: backend
         run: |
           python -c "import xml.etree.ElementTree as ET; r=ET.parse('pytest-junit.xml'); bad=[t.attrib.get('name') for t in r.iter('testcase') if ('integration' in t.attrib.get('classname','') or 'postgres' in t.attrib.get('classname','')) and t.find('skipped') is not None]; assert not bad, f'Integration tests skipped: {bad}'"
+      - name: Verify database schema after tests
+        working-directory: backend
+        run: |
+          alembic upgrade head
+          test "$(alembic current | grep -o '0025_sec_sic_classification')" = "0025_sec_sic_classification"
       - name: API health smoke test
         working-directory: backend
         shell: bash
@@ -124,7 +129,11 @@ jobs:
             sleep 1
           done
           curl --fail --silent http://127.0.0.1:8000/health/live
-          curl --fail --silent http://127.0.0.1:8000/health/ready
+          if ! curl --fail --show-error --silent http://127.0.0.1:8000/health/ready; then
+            echo "Readiness endpoint failed; API log follows:"
+            cat /tmp/market-analytics-api.log
+            exit 1
+          fi
 
 
   neon-integration-migrations:
