@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - develop
+      - main
   pull_request:
     branches:
       - develop
@@ -22,7 +23,7 @@ concurrency:
 
 jobs:
   backend-quality:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/develop')
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -48,7 +49,7 @@ jobs:
         run: python -m compileall -q app tests
 
   backend-postgres:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs: backend-quality
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -111,6 +112,11 @@ jobs:
         working-directory: backend
         run: |
           python -c "import xml.etree.ElementTree as ET; r=ET.parse('pytest-junit.xml'); bad=[t.attrib.get('name') for t in r.iter('testcase') if ('integration' in t.attrib.get('classname','') or 'postgres' in t.attrib.get('classname','')) and t.find('skipped') is not None]; assert not bad, f'Integration tests skipped: {bad}'"
+      - name: Verify database schema after tests
+        working-directory: backend
+        run: |
+          alembic upgrade head
+          test "$(alembic current | grep -o '0025_sec_sic_classification')" = "0025_sec_sic_classification"
       - name: API health smoke test
         working-directory: backend
         shell: bash
@@ -123,7 +129,11 @@ jobs:
             sleep 1
           done
           curl --fail --silent http://127.0.0.1:8000/health/live
-          curl --fail --silent http://127.0.0.1:8000/health/ready
+          if ! curl --fail --show-error --silent http://127.0.0.1:8000/health/ready; then
+            echo "Readiness endpoint failed; API log follows:"
+            cat /tmp/market-analytics-api.log
+            exit 1
+          fi
 
 
   neon-integration-migrations:
@@ -294,7 +304,7 @@ jobs:
 
   verify-container-images:
     # Build and scan the PR's own images; no dependency on a previously published GHCR tag.
-    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    if: (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs:
       - backend-postgres
       - frontend-build
@@ -305,12 +315,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Build API image from PR source
-        run: docker build --pull --no-cache --label org.opencontainers.image.revision=${{ github.event.pull_request.head.sha }} -f backend/Dockerfile -t market-analytics-api:pr backend
+        run: docker build --pull --no-cache --label org.opencontainers.image.revision=${{ github.event.pull_request.head.sha || github.sha }} -f backend/Dockerfile -t market-analytics-api:pr backend
       - name: Build frontend image from PR source
-        run: docker build --pull --no-cache --label org.opencontainers.image.revision=${{ github.event.pull_request.head.sha }} -f frontend/Dockerfile --build-arg NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000/api/v1 -t market-analytics-frontend:pr frontend
+        run: docker build --pull --no-cache --label org.opencontainers.image.revision=${{ github.event.pull_request.head.sha || github.sha }} -f frontend/Dockerfile --build-arg NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000/api/v1 -t market-analytics-frontend:pr frontend
       - name: Verify source revision labels
         env:
-          EXPECTED_REVISION: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           for image in market-analytics-api:pr market-analytics-frontend:pr; do
             actual=$(docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')

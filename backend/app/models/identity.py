@@ -47,7 +47,7 @@ class Company(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         Index("ix_companies_sic_code", "sic_code"),
         CheckConstraint(
             "sic_code IS NULL OR sic_code ~ '^[0-9]{4}$'",
-            name="ck_companies_sic_code_format",
+            name="sic_code_format",
         ),
     )
 
