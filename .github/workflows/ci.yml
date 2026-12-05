@@ -486,4 +486,7 @@ jobs:
             exit 1
           fi
           echo "API and frontend servers are responding."
-          ./scripts/acceptance-test.sh
+          set -a
+          source "$MA_ACCEPTANCE_CREDENTIAL_FILE"
+          set +a
+          bash ./scripts/acceptance-test.sh
