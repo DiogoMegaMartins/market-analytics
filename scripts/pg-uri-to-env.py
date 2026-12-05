@@ -18,9 +18,18 @@ database = unquote(parsed.path.lstrip("/"))
 host = parsed.hostname
 port = str(parsed.port or 5432)
 query = parse_qs(parsed.query)
-sslmode = query.get("sslmode", [""])[0]
-if sslmode and sslmode not in {"disable", "allow", "prefer", "require", "verify-ca", "verify-full"}:
+# SQLAlchemy/asyncpg URLs commonly use ssl=require, while libpq utilities
+# (pg_dump/pg_restore) consume PGSSLMODE. Normalize both spellings.
+allowed_ssl_modes = {"disable", "allow", "prefer", "require", "verify-ca", "verify-full"}
+ssl_parameter = query.get("ssl", [""])[0]
+sslmode_parameter = query.get("sslmode", [""])[0]
+if ssl_parameter and ssl_parameter not in allowed_ssl_modes:
+    raise SystemExit("Unsupported PostgreSQL ssl parameter")
+if sslmode_parameter and sslmode_parameter not in allowed_ssl_modes:
     raise SystemExit("Unsupported PostgreSQL sslmode")
+if ssl_parameter and sslmode_parameter and ssl_parameter != sslmode_parameter:
+    raise SystemExit("Conflicting PostgreSQL ssl and sslmode parameters")
+sslmode = sslmode_parameter or ssl_parameter
 
 def pgpass_escape(value: str) -> str:
     return value.replace("\\", "\\\\").replace(":", "\\:").replace("\n", "")
