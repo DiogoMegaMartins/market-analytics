@@ -1,0 +1,75 @@
+name: PostgreSQL Backup and Restore Drill
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "scripts/backup-postgres.sh"
+      - "scripts/restore-postgres.sh"
+      - "scripts/pg-uri-to-env.py"
+      - "scripts/test-backup-restore.sh"
+      - ".github/workflows/backup-restore.yml"
+  push:
+    branches: [develop, main]
+    paths:
+      - "scripts/backup-postgres.sh"
+      - "scripts/restore-postgres.sh"
+      - "scripts/pg-uri-to-env.py"
+      - "scripts/test-backup-restore.sh"
+      - ".github/workflows/backup-restore.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-restore-drill-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backup-restore-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: market_analytics
+          POSTGRES_USER: market
+          POSTGRES_PASSWORD: ci_market_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U market -d market_analytics"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install PostgreSQL client utilities
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Verify PostgreSQL client tools
+        run: |
+          pg_dump --version
+          pg_restore --version
+          psql --version
+      - name: Run end-to-end backup and restore drill
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: market
+          PGPASSWORD: ci_market_password
+          DATABASE_URL: postgresql://market:ci_market_password@127.0.0.1:5432/ma_backup_drill_source
+          RESTORE_DATABASE_URL: postgresql://market:ci_market_password@127.0.0.1:5432/ma_backup_drill_restore
+          BACKUP_DIR: ${{ runner.temp }}/market-analytics-backup-drill
+          BACKUP_RETENTION_DAYS: "14"
+          APP_ENV: test
+          BACKUP_RESTORE_DRILL_ALLOW_DESTRUCTIVE: "YES"
+        run: bash scripts/test-backup-restore.sh
