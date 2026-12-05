@@ -47,7 +47,7 @@ code="$(status_code "$FRONTEND_BASE_URL/")"
 pass "Frontend HTTP response"
 
 if [[ "$REQUIRE_AUTH_ACCEPTANCE" == "true" ]]; then
-  [[ -n "${MA_ACCEPTANCE_EMAIL:-}" && -n "${MA_ACCEPTANCE_PASSWORD:-}" && -n "${MA_ACCEPTANCE_FOREIGN_COMPANY_ID:-}" ]] \\
+  [[ -n "${MA_ACCEPTANCE_EMAIL:-}" && -n "${MA_ACCEPTANCE_PASSWORD:-}" && -n "${MA_ACCEPTANCE_FOREIGN_COMPANY_ID:-}" ]] \
     || fail "Required authenticated acceptance credentials/foreign company are missing"
 fi
 
