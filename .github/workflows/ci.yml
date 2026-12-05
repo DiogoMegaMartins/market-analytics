@@ -392,3 +392,101 @@ jobs:
           ignore-unfixed: true
           format: table
           exit-code: "1"
+
+  authenticated-acceptance:
+    # Full HTTP acceptance against disposable PostgreSQL data; never targets Neon or production.
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs:
+      - backend-quality
+      - frontend-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: market_analytics
+          POSTGRES_USER: market
+          POSTGRES_PASSWORD: ci_market_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U market -d market_analytics"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      APP_ENV: test
+      APP_DEBUG: "false"
+      SECRET_KEY: ci-only-secret-key-with-more-than-32-characters
+      DATABASE_URL: postgresql+asyncpg://market:ci_market_password@127.0.0.1:5432/market_analytics
+      TEST_DATABASE_URL: postgresql+asyncpg://market:ci_market_password@127.0.0.1:5432/market_analytics
+      DATABASE_URL_UNPOOLED: postgresql+asyncpg://market:ci_market_password@127.0.0.1:5432/market_analytics
+      CORS_ALLOWED_ORIGINS: http://127.0.0.1:3000
+      CORS_TEST_ORIGIN: http://127.0.0.1:3000
+      API_BASE_URL: http://127.0.0.1:8000/api/v1
+      FRONTEND_BASE_URL: http://127.0.0.1:3000
+      REQUIRE_AUTH_ACCEPTANCE: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package.json
+      - name: Install backend development dependencies
+        working-directory: backend
+        run: python -m pip install -e ".[dev]"
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install --no-audit --no-fund
+      - name: Apply isolated PostgreSQL migrations
+        working-directory: backend
+        run: alembic upgrade head
+      - name: Provision disposable acceptance identities
+        working-directory: backend
+        run: python scripts/provision_ci_acceptance.py
+      - name: Build frontend for the local API
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:8000/api/v1
+        run: npm run build
+      - name: Start services and run authenticated acceptance
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          (cd backend && uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/market-analytics-api-acceptance.log 2>&1) &
+          API_PID=$!
+          (cd frontend && npm run start -- --hostname 127.0.0.1 > /tmp/market-analytics-frontend-acceptance.log 2>&1) &
+          FRONTEND_PID=$!
+          cleanup() {
+            kill "$API_PID" "$FRONTEND_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          API_READY=false
+          FRONTEND_READY=false
+          for attempt in $(seq 1 60); do
+            curl --fail --silent "http://127.0.0.1:8000/health/live" >/dev/null 2>&1 && API_READY=true
+            curl --fail --silent "$FRONTEND_BASE_URL/" >/dev/null 2>&1 && FRONTEND_READY=true
+            if [[ "$API_READY" == "true" && "$FRONTEND_READY" == "true" ]]; then break; fi
+            sleep 2
+          done
+          if [[ "$API_READY" != "true" || "$FRONTEND_READY" != "true" ]]; then
+            echo "API startup log:"
+            cat /tmp/market-analytics-api-acceptance.log
+            echo "Frontend startup log:"
+            cat /tmp/market-analytics-frontend-acceptance.log
+            exit 1
+          fi
+          echo "API and frontend servers are responding."
+          set -a
+          source "$MA_ACCEPTANCE_CREDENTIAL_FILE"
+          set +a
+          bash ./scripts/acceptance-test.sh

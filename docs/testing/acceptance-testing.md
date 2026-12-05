@@ -34,3 +34,21 @@ The optional cross-tenant check requests the company financial-facts endpoint an
 The GitHub Actions workflow provisions PostgreSQL 16, applies Alembic migrations, runs the backend suite with `TEST_DATABASE_URL`, checks the migration revision, performs API health smoke tests, and builds the frontend and both container images. The PostgreSQL integration tests include membership isolation, role authorization, and immutable audit-event constraints.
 
 A successful CI run is not a substitute for a restore drill, external alert-delivery test, load test, or deployment review in the target hosting environment. Record the tested commit, database version, migration revision, test-account identifiers (never passwords), backup/restore duration, and observed RTO/RPO for each operational exercise.
+
+## Automated authenticated CI acceptance
+
+The `authenticated-acceptance` GitHub Actions job runs on pull requests, manual workflow dispatches, and pushes to `main`. It provisions a fresh PostgreSQL 16 service, applies migrations, and creates a disposable analyst plus two synthetic companies. The analyst is a member of only one company.
+
+The job starts the API and a production-mode Next.js server, then runs:
+
+- liveness and readiness checks, including database connectivity;
+- unauthenticated `/auth/me` rejection;
+- login through `POST /auth/token` and verification of the `ma_access` cookie;
+- authenticated `GET /auth/me`;
+- cross-tenant financial-facts request returning the tenant-hiding HTTP 404;
+- CORS preflight for the exact CI frontend origin;
+- frontend root HTTP response.
+
+Set `REQUIRE_AUTH_ACCEPTANCE=true` to make missing test credentials or a missing foreign-company identifier fatal rather than silently skipping authenticated checks. The CI provisioning script generates credentials at runtime, writes them only to the GitHub Actions environment file, and never prints the password. All test data is confined to the ephemeral PostgreSQL service; no Neon or production database is contacted.
+
+This is authenticated API + frontend HTTP acceptance. It is not yet a browser automation test of interactive UI behaviour.
