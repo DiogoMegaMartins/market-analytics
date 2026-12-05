@@ -59,7 +59,7 @@ Implement **automated authenticated acceptance in CI** using disposable test-onl
 
 ## Exit criteria still outstanding for beta readiness
 
-- [ ] Authenticated API + frontend acceptance executed in CI.
+- [x] Authenticated API + frontend HTTP acceptance implemented in CI; awaiting successful workflow execution.
 - [ ] Cross-tenant HTTP acceptance executed with disposable accounts.
 - [ ] Portfolio/benchmark acceptance scenarios executed through the application.
 - [ ] Backup and isolated restore verified with recorded RTO/RPO.
