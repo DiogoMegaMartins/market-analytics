@@ -97,7 +97,7 @@ CREATE TABLE backup_drill_records (
 INSERT INTO backup_drill_records (id, payload) VALUES (99, 'stale-target-row');
 SQL
 
-BACKUP_OUTPUT="$(./scripts/backup-postgres.sh)"
+BACKUP_OUTPUT="$(bash scripts/backup-postgres.sh)"
 printf '%s\n' "$BACKUP_OUTPUT"
 BACKUP_FILE="$(printf '%s\n' "$BACKUP_OUTPUT" | sed -n 's/^Backup created: //p' | head -1)"
 [[ -n "$BACKUP_FILE" && -f "$BACKUP_FILE" ]] || {
@@ -129,7 +129,7 @@ export BACKUP_FILE
 export RESTORE_CONFIRM_DATABASE="$TARGET_DB"
 export RESTORE_CONFIRM_HOST="$DB_HOST"
 export ALLOW_DESTRUCTIVE_RESTORE=YES
-./scripts/restore-postgres.sh
+bash scripts/restore-postgres.sh
 
 psql "$TARGET_URL" -v ON_ERROR_STOP=1 -At <<'SQL' > "$BACKUP_DIR/restored-records.txt"
 SELECT id || ':' || payload
