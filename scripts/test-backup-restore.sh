@@ -5,6 +5,11 @@ set -Eeuo pipefail
 : "${DATABASE_URL:?DATABASE_URL must point to the disposable source database}"
 : "${RESTORE_DATABASE_URL:?RESTORE_DATABASE_URL must point to the disposable restore database}"
 : "${BACKUP_DIR:?BACKUP_DIR must point to a temporary directory}"
+: "${BACKUP_RESTORE_DRILL_ALLOW_DESTRUCTIVE:?Set BACKUP_RESTORE_DRILL_ALLOW_DESTRUCTIVE=YES to authorize disposable database creation/drop}"
+[[ "$BACKUP_RESTORE_DRILL_ALLOW_DESTRUCTIVE" == "YES" ]] || {
+  echo "Disposable database creation/drop was not explicitly authorized" >&2
+  exit 1
+}
 
 command -v createdb >/dev/null || { echo "createdb is required" >&2; exit 1; }
 command -v dropdb >/dev/null || { echo "dropdb is required" >&2; exit 1; }
@@ -12,13 +17,40 @@ command -v psql >/dev/null || { echo "psql is required" >&2; exit 1; }
 command -v pg_dump >/dev/null || { echo "pg_dump is required" >&2; exit 1; }
 command -v pg_restore >/dev/null || { echo "pg_restore is required" >&2; exit 1; }
 
-# CI credentials are deliberately scoped to the disposable PostgreSQL service.
-export PGPASSWORD="${PGPASSWORD:-ci_market_password}"
+# Validate both URLs before issuing any destructive database command. Only loopback
+# PostgreSQL is accepted; production/remote endpoints are rejected.
 DB_HOST="${PGHOST:-127.0.0.1}"
 DB_PORT="${PGPORT:-5432}"
-DB_USER="${PGUSER:-market}"
 SOURCE_DB="ma_backup_drill_source"
 TARGET_DB="ma_backup_drill_restore"
+mapfile -d '' -t URL_CONFIG < <(python - "$DATABASE_URL" "$RESTORE_DATABASE_URL" "$DB_HOST" "$DB_PORT" "$SOURCE_DB" "$TARGET_DB" <<'PY'
+import sys
+from urllib.parse import unquote, urlsplit
+
+source_url, target_url, expected_host, expected_port, source_db, target_db = sys.argv[1:]
+source, target = urlsplit(source_url), urlsplit(target_url)
+allowed_hosts = {"127.0.0.1", "localhost", "::1"}
+if source.scheme not in {"postgres", "postgresql"} or target.scheme not in {"postgres", "postgresql"}:
+    raise SystemExit("Drill URLs must use plain PostgreSQL schemes")
+if source.hostname not in allowed_hosts or target.hostname not in allowed_hosts:
+    raise SystemExit("Refusing backup/restore drill against a non-loopback host")
+if source.hostname != expected_host or target.hostname != expected_host:
+    raise SystemExit("Drill URL host does not match the configured loopback host")
+if str(source.port or 5432) != expected_port or str(target.port or 5432) != expected_port:
+    raise SystemExit("Drill URL port does not match the configured port")
+if unquote(source.path.lstrip("/")) != source_db or unquote(target.path.lstrip("/")) != target_db:
+    raise SystemExit("Drill URL database names do not match the disposable database names")
+if (source.username, source.password) != (target.username, target.password):
+    raise SystemExit("Source and restore drill URLs must use the same credentials")
+if not source.username or source.password is None:
+    raise SystemExit("Drill URLs must include explicit local test credentials")
+for value in (unquote(source.username), unquote(source.password)):
+    sys.stdout.buffer.write(value.encode() + b"\\0")
+PY
+)
+DB_USER="${URL_CONFIG[0]}"
+export PGPASSWORD="${URL_CONFIG[1]}"
+[[ "$DB_USER" =~ ^[a-zA-Z0-9_]+$ ]] || { echo "Invalid drill database role" >&2; exit 1; }
 export APP_ENV=test
 export BACKUP_DIR
 mkdir -p "$BACKUP_DIR"
