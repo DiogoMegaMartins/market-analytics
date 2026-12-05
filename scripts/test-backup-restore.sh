@@ -45,7 +45,7 @@ if (source.username, source.password) != (target.username, target.password):
 if not source.username or source.password is None:
     raise SystemExit("Drill URLs must include explicit local test credentials")
 for value in (unquote(source.username), unquote(source.password)):
-    sys.stdout.buffer.write(value.encode() + b"\\0")
+    sys.stdout.buffer.write(value.encode() + b"\0")
 PY
 )
 DB_USER="${URL_CONFIG[0]}"
