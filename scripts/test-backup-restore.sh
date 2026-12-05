@@ -53,10 +53,14 @@ INSERT INTO backup_drill_records (id, payload) VALUES
   (3, 'restore-drill-gamma');
 SQL
 
-# Prove --clean removes pre-existing target objects/data.
+# Prove --clean replaces an existing copy of an object present in the archive.
 psql "$TARGET_URL" -v ON_ERROR_STOP=1 <<'SQL'
-CREATE TABLE stale_restore_marker (id integer PRIMARY KEY);
-INSERT INTO stale_restore_marker VALUES (99);
+CREATE TABLE backup_drill_records (
+  id integer PRIMARY KEY,
+  payload text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO backup_drill_records (id, payload) VALUES (99, 'stale-target-row');
 SQL
 
 BACKUP_OUTPUT="$(./scripts/backup-postgres.sh)"
@@ -105,10 +109,10 @@ ACTUAL="$(cat "$BACKUP_DIR/restored-records.txt")"
   printf 'Expected:\n%s\nActual:\n%s\n' "$EXPECTED" "$ACTUAL" >&2
   exit 1
 }
-if psql "$TARGET_URL" -v ON_ERROR_STOP=1 -Atqc "SELECT to_regclass('public.stale_restore_marker') IS NULL" | grep -qx t; then
-  echo "Pre-existing target object was correctly removed."
+if psql "$TARGET_URL" -v ON_ERROR_STOP=1 -Atqc "SELECT count(*) = 3 AND count(*) FILTER (WHERE id = 99) = 0 FROM backup_drill_records" | grep -qx t; then
+  echo "Pre-existing target table was correctly replaced; stale row is absent."
 else
-  echo "Restore did not remove the stale target object." >&2
+  echo "Restore did not replace the pre-existing target table contents." >&2
   exit 1
 fi
 
