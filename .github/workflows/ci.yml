@@ -458,7 +458,7 @@ jobs:
         env:
           NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:8000/api/v1
         run: npm run build
-      - name: Start API and frontend servers
+      - name: Start services and run authenticated acceptance
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -486,5 +486,4 @@ jobs:
             exit 1
           fi
           echo "API and frontend servers are responding."
-      - name: Run authenticated API, tenant-isolation, CORS, and frontend acceptance
-        run: ./scripts/acceptance-test.sh
+          ./scripts/acceptance-test.sh
