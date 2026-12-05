@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# End-to-end backup/restore drill against disposable local PostgreSQL databases.
+set -Eeuo pipefail
+
+: "${DATABASE_URL:?DATABASE_URL must point to the disposable source database}"
+: "${RESTORE_DATABASE_URL:?RESTORE_DATABASE_URL must point to the disposable restore database}"
+: "${BACKUP_DIR:?BACKUP_DIR must point to a temporary directory}"
+
+command -v createdb >/dev/null || { echo "createdb is required" >&2; exit 1; }
+command -v dropdb >/dev/null || { echo "dropdb is required" >&2; exit 1; }
+command -v psql >/dev/null || { echo "psql is required" >&2; exit 1; }
+command -v pg_dump >/dev/null || { echo "pg_dump is required" >&2; exit 1; }
+command -v pg_restore >/dev/null || { echo "pg_restore is required" >&2; exit 1; }
+
+# CI credentials are deliberately scoped to the disposable PostgreSQL service.
+export PGPASSWORD="${PGPASSWORD:-ci_market_password}"
+DB_HOST="${PGHOST:-127.0.0.1}"
+DB_PORT="${PGPORT:-5432}"
+DB_USER="${PGUSER:-market}"
+SOURCE_DB="ma_backup_drill_source"
+TARGET_DB="ma_backup_drill_restore"
+export APP_ENV=test
+export BACKUP_DIR
+mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
+
+cleanup() {
+  dropdb --if-exists --host="$DB_HOST" --port="$DB_PORT" --username="$DB_USER" "$SOURCE_DB" >/dev/null 2>&1 || true
+  dropdb --if-exists --host="$DB_HOST" --port="$DB_PORT" --username="$DB_USER" "$TARGET_DB" >/dev/null 2>&1 || true
+  rm -rf "$BACKUP_DIR"
+}
+trap cleanup EXIT
+
+dropdb --if-exists --host="$DB_HOST" --port="$DB_PORT" --username="$DB_USER" "$SOURCE_DB"
+dropdb --if-exists --host="$DB_HOST" --port="$DB_PORT" --username="$DB_USER" "$TARGET_DB"
+createdb --host="$DB_HOST" --port="$DB_PORT" --username="$DB_USER" "$SOURCE_DB"
+createdb --host="$DB_HOST" --port="$DB_PORT" --username="$DB_USER" "$TARGET_DB"
+
+SOURCE_URL="postgresql://$DB_USER:$PGPASSWORD@$DB_HOST:$DB_PORT/$SOURCE_DB"
+TARGET_URL="postgresql://$DB_USER:$PGPASSWORD@$DB_HOST:$DB_PORT/$TARGET_DB"
+export DATABASE_URL="$SOURCE_URL"
+export RESTORE_DATABASE_URL="$TARGET_URL"
+
+psql "$SOURCE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+CREATE TABLE backup_drill_records (
+  id integer PRIMARY KEY,
+  payload text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO backup_drill_records (id, payload) VALUES
+  (1, 'restore-drill-alpha'),
+  (2, 'restore-drill-beta'),
+  (3, 'restore-drill-gamma');
+SQL
+
+# Prove --clean removes pre-existing target objects/data.
+psql "$TARGET_URL" -v ON_ERROR_STOP=1 <<'SQL'
+CREATE TABLE stale_restore_marker (id integer PRIMARY KEY);
+INSERT INTO stale_restore_marker VALUES (99);
+SQL
+
+BACKUP_OUTPUT="$(./scripts/backup-postgres.sh)"
+printf '%s\n' "$BACKUP_OUTPUT"
+BACKUP_FILE="$(printf '%s\n' "$BACKUP_OUTPUT" | sed -n 's/^Backup created: //p' | head -1)"
+[[ -n "$BACKUP_FILE" && -f "$BACKUP_FILE" ]] || {
+  echo "Backup script did not report an existing archive" >&2
+  exit 1
+}
+MANIFEST="${BACKUP_FILE%.dump*}.manifest.json"
+[[ -f "$MANIFEST" ]] || { echo "Backup manifest was not created" >&2; exit 1; }
+
+python - "$BACKUP_FILE" "$MANIFEST" <<'PY'
+import hashlib
+import json
+import os
+import sys
+
+archive, manifest_path = sys.argv[1:]
+with open(manifest_path, encoding="utf-8") as handle:
+    manifest = json.load(handle)
+with open(archive, "rb") as handle:
+    digest = hashlib.sha256(handle.read()).hexdigest()
+assert manifest["file"] == os.path.basename(archive)
+assert manifest["sha256"] == digest
+assert manifest["size_bytes"] == os.path.getsize(archive)
+assert manifest["format"] == "postgresql-custom"
+print("Backup manifest and SHA-256 verified.")
+PY
+
+export BACKUP_FILE
+export RESTORE_CONFIRM_DATABASE="$TARGET_DB"
+export RESTORE_CONFIRM_HOST="$DB_HOST"
+export ALLOW_DESTRUCTIVE_RESTORE=YES
+./scripts/restore-postgres.sh
+
+psql "$TARGET_URL" -v ON_ERROR_STOP=1 -At <<'SQL' > "$BACKUP_DIR/restored-records.txt"
+SELECT id || ':' || payload
+FROM backup_drill_records
+ORDER BY id;
+SQL
+EXPECTED="$(printf '1:restore-drill-alpha\n2:restore-drill-beta\n3:restore-drill-gamma')"
+ACTUAL="$(cat "$BACKUP_DIR/restored-records.txt")"
+[[ "$ACTUAL" == "$EXPECTED" ]] || {
+  echo "Restored rows differ from the source database" >&2
+  printf 'Expected:\n%s\nActual:\n%s\n' "$EXPECTED" "$ACTUAL" >&2
+  exit 1
+}
+if psql "$TARGET_URL" -v ON_ERROR_STOP=1 -Atqc "SELECT to_regclass('public.stale_restore_marker') IS NULL" | grep -qx t; then
+  echo "Pre-existing target object was correctly removed."
+else
+  echo "Restore did not remove the stale target object." >&2
+  exit 1
+fi
+
+echo "PASS: PostgreSQL backup, manifest/hash validation, destructive restore and restored-row verification."
