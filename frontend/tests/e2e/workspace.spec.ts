@@ -22,7 +22,7 @@ test("login form enforces required credentials in the browser", async ({ page })
   await expect(password).toBeVisible();
 
   await page.getByRole("button", { name: /Entrar no workspace/i }).click();
-  await expect(email).toHaveJSProperty("validity.valid", false);
+  await expect.poll(() => email.evaluate((node: HTMLInputElement) => node.validity.valid)).toBe(false);
   await expect(page).toHaveURL(/\/login$/);
 });
 
