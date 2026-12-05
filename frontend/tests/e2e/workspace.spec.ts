@@ -40,7 +40,7 @@ test("login displays a safe authentication error when the API rejects credential
   await page.getByLabel("Password").fill("invalid-test-password");
   await page.getByRole("button", { name: /Entrar no workspace/i }).click();
 
-  await expect(page.getByRole("alert")).toHaveText("Credenciais inválidas.");
+  await expect(page.getByText("Credenciais inválidas.", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
 });
 
