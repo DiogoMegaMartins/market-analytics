@@ -4,6 +4,8 @@ set -Eeuo pipefail
 API_BASE_URL="${API_BASE_URL:-http://127.0.0.1:8000/api/v1}"
 FRONTEND_BASE_URL="${FRONTEND_BASE_URL:-http://127.0.0.1:3000}"
 API_ROOT="${API_BASE_URL%/api/v1}"
+CORS_TEST_ORIGIN="${CORS_TEST_ORIGIN:-http://localhost:3000}"
+REQUIRE_AUTH_ACCEPTANCE="${REQUIRE_AUTH_ACCEPTANCE:-false}"
 TMP_DIR="$(mktemp -d)"
 COOKIE_JAR="$TMP_DIR/cookies.txt"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -32,17 +34,22 @@ code="$(status_code "$API_BASE_URL/auth/me")"
 pass "Unauthenticated API access is rejected"
 
 code="$(status_code -X OPTIONS "$API_BASE_URL/auth/me" \
-  -H 'Origin: http://localhost:3000' \
+  -H "Origin: $CORS_TEST_ORIGIN" \
   -H 'Access-Control-Request-Method: GET' \
   -H 'Access-Control-Request-Headers: authorization,content-type')"
 [[ "$code" == "200" ]] || fail "CORS preflight returned HTTP $code"
-grep -qi '^access-control-allow-origin: http://localhost:3000' "$TMP_DIR/headers" \
+grep -Fqi "access-control-allow-origin: $CORS_TEST_ORIGIN" "$TMP_DIR/headers" \
   || fail "CORS did not allow the configured local frontend origin"
 pass "CORS preflight for local frontend"
 
 code="$(status_code "$FRONTEND_BASE_URL/")"
 [[ "$code" == "200" ]] || fail "Frontend returned HTTP $code"
 pass "Frontend HTTP response"
+
+if [[ "$REQUIRE_AUTH_ACCEPTANCE" == "true" ]]; then
+  [[ -n "${MA_ACCEPTANCE_EMAIL:-}" && -n "${MA_ACCEPTANCE_PASSWORD:-}" && -n "${MA_ACCEPTANCE_FOREIGN_COMPANY_ID:-}" ]] \\
+    || fail "Required authenticated acceptance credentials/foreign company are missing"
+fi
 
 if [[ -n "${MA_ACCEPTANCE_EMAIL:-}" || -n "${MA_ACCEPTANCE_PASSWORD:-}" ]]; then
   [[ -n "${MA_ACCEPTANCE_EMAIL:-}" && -n "${MA_ACCEPTANCE_PASSWORD:-}" ]] \
