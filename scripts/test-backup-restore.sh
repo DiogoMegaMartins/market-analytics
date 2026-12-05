@@ -52,9 +52,11 @@ DB_USER="${URL_CONFIG[0]}"
 export PGPASSWORD="${URL_CONFIG[1]}"
 [[ "$DB_USER" =~ ^[a-zA-Z0-9_]+$ ]] || { echo "Invalid drill database role" >&2; exit 1; }
 export APP_ENV=test
+BACKUP_ROOT="$BACKUP_DIR"
+mkdir -p "$BACKUP_ROOT"
+chmod 700 "$BACKUP_ROOT"
+BACKUP_DIR="$(mktemp -d "${BACKUP_ROOT%/}/backup-drill.XXXXXX")"
 export BACKUP_DIR
-mkdir -p "$BACKUP_DIR"
-chmod 700 "$BACKUP_DIR"
 
 cleanup() {
   dropdb --if-exists --host="$DB_HOST" --port="$DB_PORT" --username="$DB_USER" "$SOURCE_DB" >/dev/null 2>&1 || true
