@@ -71,4 +71,5 @@ jobs:
           BACKUP_DIR: ${{ runner.temp }}/market-analytics-backup-drill
           BACKUP_RETENTION_DAYS: "14"
           APP_ENV: test
+          BACKUP_RESTORE_DRILL_ALLOW_DESTRUCTIVE: "YES"
         run: bash scripts/test-backup-restore.sh
