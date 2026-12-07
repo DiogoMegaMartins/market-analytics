@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.fact_resolution import ResolutionPolicy
+from app.domain.fact_resolution import ResolutionPolicy, select_latest_eligible
 from app.models.financial_data import (
     FinancialMetricLineage,
     FinancialMetricResult,
@@ -36,16 +36,20 @@ class FinancialMetricsService:
             NormalizedFinancialFact.period_kind == "ANNUAL",
         )
         rows = list((await session.scalars(stmt)).all())
-        if policy == ResolutionPolicy.AS_KNOWN_AT:
-            rows = [row for row in rows if row.filed_at is not None and row.filed_at <= as_known_at]
-        # Select the latest filing per metric/unit/currency. Never merge currencies or units.
+        # Select the latest eligible filing per metric/unit/currency. Never merge currencies or units.
         grouped: dict[tuple, list[NormalizedFinancialFact]] = {}
         for row in rows:
             grouped.setdefault((row.metric_id, row.unit, row.currency), []).append(row)
         selected: list[NormalizedFinancialFact] = []
         for candidates in grouped.values():
-            candidates.sort(key=lambda item: (item.filed_at or date.min, item.available_at), reverse=True)
-            selected.append(candidates[0])
+            fact = select_latest_eligible(
+                candidates,
+                policy=policy,
+                cutoff=as_known_at,
+                availability_attribute="available_at",
+            )
+            if fact is not None:
+                selected.append(fact)
 
         findings = validate_fact_set(selected)
         by_metric: dict[str, NormalizedFinancialFact] = {}
@@ -142,15 +146,24 @@ class FinancialMetricsService:
             NormalizedFinancialFact.metric_id == "FIN.REVENUE",
         )
         rows = list((await session.scalars(stmt)).all())
-        if policy == ResolutionPolicy.AS_KNOWN_AT:
-            rows = [row for row in rows if row.filed_at is not None and row.filed_at <= as_known_at]
-        if not rows:
-            return None
-        rows.sort(key=lambda item: (item.filed_at or date.min, item.available_at), reverse=True)
         # Multiple units/currencies are ambiguous; do not choose one silently.
-        if len({(row.unit, row.currency) for row in rows}) > 1:
+        eligible = [
+            row for row in rows
+            if select_latest_eligible(
+                [row],
+                policy=policy,
+                cutoff=as_known_at,
+                availability_attribute="available_at",
+            ) is not None
+        ]
+        if len({(row.unit, row.currency) for row in eligible}) > 1:
             return None
-        return rows[0]
+        return select_latest_eligible(
+            eligible,
+            policy=policy,
+            cutoff=as_known_at,
+            availability_attribute="available_at",
+        )
 
     @staticmethod
     def _input_metrics(metric_id: str) -> tuple[str, ...]:

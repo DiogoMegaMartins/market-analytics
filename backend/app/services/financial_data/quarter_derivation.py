@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.fact_resolution import ResolutionPolicy, select_latest_eligible
 from app.models.financial_data import FinancialFactLineage, NormalizedFinancialFact
 
 DERIVATION_VERSION = "quarter-derivation-v1.1"
@@ -100,9 +101,7 @@ class FinancialQuarterDerivationService:
             NormalizedFinancialFact.fiscal_year == fiscal_year,
             NormalizedFinancialFact.period_kind.in_(["ANNUAL", "YTD", "QUARTER"]),
         ))).all())
-        if as_known_at is not None:
-            # Filing date is date-granular in this data model; unknown dates are excluded.
-            rows = [row for row in rows if row.filed_at is not None and row.filed_at <= as_known_at]
+        policy = ResolutionPolicy.AS_KNOWN_AT if as_known_at is not None else ResolutionPolicy.LATEST_RESTATED
         grouped: dict[tuple, list[NormalizedFinancialFact]] = {}
         for row in rows:
             grouped.setdefault((row.metric_id, row.unit, row.currency), []).append(row)
@@ -110,9 +109,16 @@ class FinancialQuarterDerivationService:
         skipped: list[str] = []
         for (metric_id, unit, currency), candidates in grouped.items():
             def latest(period_kind: str, fiscal_period: str, candidates_for_group=candidates):
-                matches = [r for r in candidates_for_group if r.period_kind == period_kind and r.fiscal_period == fiscal_period]
-                matches.sort(key=lambda r: (r.filed_at or date.min, r.available_at), reverse=True)
-                return matches[0] if matches else None
+                matches = [
+                    row for row in candidates_for_group
+                    if row.period_kind == period_kind and row.fiscal_period == fiscal_period
+                ]
+                return select_latest_eligible(
+                    matches,
+                    policy=policy,
+                    cutoff=as_known_at,
+                    availability_attribute="available_at",
+                )
 
             q1 = latest("QUARTER", "Q1") or latest("YTD", "Q1")
             q2_ytd = latest("YTD", "Q2")
