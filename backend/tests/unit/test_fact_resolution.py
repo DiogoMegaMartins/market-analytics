@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -15,8 +15,8 @@ def _fact(filed_at, retrieved_at):
 
 
 def test_latest_restate_selects_latest_amendment():
-    original = _fact(date(2024, 2, 1), datetime(2024, 2, 2, tzinfo=timezone.utc))
-    amendment = _fact(date(2024, 4, 1), datetime(2024, 4, 2, tzinfo=timezone.utc))
+    original = _fact(date(2024, 2, 1), datetime(2024, 2, 2, tzinfo=UTC))
+    amendment = _fact(date(2024, 4, 1), datetime(2024, 4, 2, tzinfo=UTC))
     selected = select_latest_eligible(
         [original, amendment],
         policy=ResolutionPolicy.LATEST_RESTATED,
@@ -27,8 +27,8 @@ def test_latest_restate_selects_latest_amendment():
 
 
 def test_as_known_at_selects_latest_filing_available_by_cutoff():
-    original = _fact(date(2024, 2, 1), datetime(2024, 2, 2, tzinfo=timezone.utc))
-    amendment = _fact(date(2024, 4, 1), datetime(2024, 4, 2, tzinfo=timezone.utc))
+    original = _fact(date(2024, 2, 1), datetime(2024, 2, 2, tzinfo=UTC))
+    amendment = _fact(date(2024, 4, 1), datetime(2024, 4, 2, tzinfo=UTC))
     selected = select_latest_eligible(
         [original, amendment],
         policy=ResolutionPolicy.AS_KNOWN_AT,
@@ -39,8 +39,8 @@ def test_as_known_at_selects_latest_filing_available_by_cutoff():
 
 
 def test_as_known_at_excludes_unknown_and_future_filing_dates():
-    unknown = _fact(None, datetime(2024, 1, 1, tzinfo=timezone.utc))
-    future = _fact(date(2025, 1, 2), datetime(2025, 1, 3, tzinfo=timezone.utc))
+    unknown = _fact(None, datetime(2024, 1, 1, tzinfo=UTC))
+    future = _fact(date(2025, 1, 2), datetime(2025, 1, 3, tzinfo=UTC))
     selected = select_latest_eligible(
         [unknown, future],
         policy=ResolutionPolicy.AS_KNOWN_AT,
@@ -51,8 +51,8 @@ def test_as_known_at_excludes_unknown_and_future_filing_dates():
 
 
 def test_same_filing_date_uses_retrieval_timestamp_as_tiebreaker():
-    earlier = _fact(date(2024, 3, 1), datetime(2024, 3, 2, tzinfo=timezone.utc))
-    later = _fact(date(2024, 3, 1), datetime(2024, 3, 3, tzinfo=timezone.utc))
+    earlier = _fact(date(2024, 3, 1), datetime(2024, 3, 2, tzinfo=UTC))
+    later = _fact(date(2024, 3, 1), datetime(2024, 3, 3, tzinfo=UTC))
     selected = select_latest_eligible(
         [earlier, later],
         policy=ResolutionPolicy.LATEST_RESTATED,
@@ -68,7 +68,7 @@ def test_as_known_at_requires_cutoff():
 
 
 def test_as_known_at_cutoff_is_inclusive_for_filing_date():
-    filing = _fact(date(2024, 3, 31), datetime(2024, 4, 1, tzinfo=timezone.utc))
+    filing = _fact(date(2024, 3, 31), datetime(2024, 4, 1, tzinfo=UTC))
     selected = select_latest_eligible(
         [filing],
         policy=ResolutionPolicy.AS_KNOWN_AT,
@@ -81,11 +81,11 @@ def test_as_known_at_cutoff_is_inclusive_for_filing_date():
 def test_point_in_time_can_use_normalized_fact_availability_timestamp():
     earlier = SimpleNamespace(
         filed_at=date(2024, 3, 1),
-        available_at=datetime(2024, 3, 2, tzinfo=timezone.utc),
+        available_at=datetime(2024, 3, 2, tzinfo=UTC),
     )
     later = SimpleNamespace(
         filed_at=date(2024, 3, 1),
-        available_at=datetime(2024, 3, 3, tzinfo=timezone.utc),
+        available_at=datetime(2024, 3, 3, tzinfo=UTC),
     )
     selected = select_latest_eligible(
         [earlier, later],
