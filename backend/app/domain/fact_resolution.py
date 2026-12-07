@@ -1,14 +1,10 @@
 from datetime import date
 from enum import StrEnum
-from typing import TypeVar
 
 
 class ResolutionPolicy(StrEnum):
     LATEST_RESTATED = "LATEST_RESTATED"
     AS_KNOWN_AT = "AS_KNOWN_AT"
-
-
-T = TypeVar("T")
 
 
 def eligible_by_policy(*, filed_at: date | None, policy: ResolutionPolicy, cutoff: date | None) -> bool:
@@ -20,7 +16,7 @@ def eligible_by_policy(*, filed_at: date | None, policy: ResolutionPolicy, cutof
     return filed_at is not None and filed_at <= cutoff
 
 
-def select_latest_eligible(
+def select_latest_eligible[T](
     candidates: list[T],
     *,
     policy: ResolutionPolicy,
@@ -31,7 +27,7 @@ def select_latest_eligible(
     eligible = [
         candidate for candidate in candidates
         if eligible_by_policy(
-            filed_at=getattr(candidate, "filed_at"),
+            filed_at=candidate.filed_at,
             policy=policy,
             cutoff=cutoff,
         )
@@ -40,7 +36,7 @@ def select_latest_eligible(
         return None
     eligible.sort(
         key=lambda item: (
-            getattr(item, "filed_at") or date.min,
+            item.filed_at or date.min,
             getattr(item, availability_attribute),
         ),
         reverse=True,
