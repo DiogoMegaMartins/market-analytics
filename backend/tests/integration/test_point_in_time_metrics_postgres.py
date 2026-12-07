@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+from datetime import date
 from decimal import Decimal
 from uuid import uuid4
 
@@ -107,13 +108,13 @@ async def test_point_in_time_restatement_flows_into_persisted_metrics_and_lineag
         scenarios = (
             (
                 ResolutionPolicy.AS_KNOWN_AT,
-                __import__("datetime").date(2025, 2, 20),
+                date(2025, 2, 20),
                 Decimal("0.6"),
                 Decimal("1000"),
             ),
             (
                 ResolutionPolicy.AS_KNOWN_AT,
-                __import__("datetime").date(2025, 3, 10),
+                date(2025, 3, 10),
                 Decimal("0.5"),
                 Decimal("1200"),
             ),
