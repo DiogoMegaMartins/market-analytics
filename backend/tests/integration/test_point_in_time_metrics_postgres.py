@@ -110,15 +110,15 @@ async def test_point_in_time_restatement_flows_into_persisted_metrics_and_lineag
                 ResolutionPolicy.AS_KNOWN_AT,
                 date(2025, 2, 20),
                 Decimal("0.6"),
-                Decimal("1000"),
+                Decimal(1000),
             ),
             (
                 ResolutionPolicy.AS_KNOWN_AT,
                 date(2025, 3, 10),
                 Decimal("0.5"),
-                Decimal("1200"),
+                Decimal(1200),
             ),
-            (ResolutionPolicy.LATEST_RESTATED, None, Decimal("0.5"), Decimal("1200")),
+            (ResolutionPolicy.LATEST_RESTATED, None, Decimal("0.5"), Decimal(1200)),
         )
 
         for policy, cutoff, expected_margin, expected_revenue in scenarios:
