@@ -303,7 +303,7 @@ jobs:
       - name: Build frontend image
         run: docker build --pull --no-cache --label org.opencontainers.image.revision=${{ github.sha }} -f frontend/Dockerfile --build-arg NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000/api/v1 -t market-analytics-frontend:ci frontend
       - name: Scan API image for HIGH/CRITICAL vulnerabilities
-        uses: aquasecurity/trivy-action@38b337fff0a2f984d5be173c99e3f633438167ec
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
         with:
           scan-type: image
           image-ref: market-analytics-api:ci
@@ -322,7 +322,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Scan frontend image for HIGH/CRITICAL vulnerabilities
-        uses: aquasecurity/trivy-action@38b337fff0a2f984d5be173c99e3f633438167ec
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
         with:
           scan-type: image
           image-ref: market-analytics-frontend:ci
@@ -386,7 +386,7 @@ jobs:
           echo "=== pip import availability ==="
           docker run --rm --entrypoint python market-analytics-api:pr -c 'import importlib.util; print("pip_importable=" + str(importlib.util.find_spec("pip") is not None))'
       - name: Scan API image for HIGH/CRITICAL vulnerabilities
-        uses: aquasecurity/trivy-action@38b337fff0a2f984d5be173c99e3f633438167ec
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
         with:
           scan-type: image
           image-ref: market-analytics-api:pr
@@ -427,7 +427,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Scan frontend image for HIGH/CRITICAL vulnerabilities
-        uses: aquasecurity/trivy-action@38b337fff0a2f984d5be173c99e3f633438167ec
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
         with:
           scan-type: image
           image-ref: market-analytics-frontend:pr
