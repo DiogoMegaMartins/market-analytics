@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.fact_resolution import ResolutionPolicy, eligible_by_policy
+from app.domain.fact_resolution import ResolutionPolicy, select_latest_eligible
 from app.models.financial_data import FinancialFact
 
 
@@ -27,8 +27,6 @@ class FinancialFactResolutionService:
         rows = list((await session.scalars(stmt)).all())
         grouped: dict[tuple, list[FinancialFact]] = defaultdict(list)
         for fact in rows:
-            if not eligible_by_policy(filed_at=fact.filed_at, policy=policy, cutoff=as_known_at):
-                continue
             key = (
                 fact.metric_id, fact.unit, fact.currency, fact.period_kind,
                 fact.fiscal_year, fact.fiscal_period, fact.start_date, fact.end_date,
@@ -36,11 +34,14 @@ class FinancialFactResolutionService:
             grouped[key].append(fact)
         resolved: list[FinancialFact] = []
         for candidates in grouped.values():
-            candidates.sort(
-                key=lambda item: (item.filed_at or date.min, item.retrieved_at),
-                reverse=True,
+            selected = select_latest_eligible(
+                candidates,
+                policy=policy,
+                cutoff=as_known_at,
+                availability_attribute="retrieved_at",
             )
-            resolved.append(candidates[0])
+            if selected is not None:
+                resolved.append(selected)
         return sorted(
             resolved,
             key=lambda item: (item.metric_id, item.end_date, item.unit),
