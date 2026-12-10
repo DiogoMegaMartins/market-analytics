@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import CompanyAssetSelector from "../identity/company-asset-selector";
 
 type ScenarioResult = { value_per_share: string; enterprise_value: string; equity_value: string; warnings: string[] };
 type ValuationResult = {
@@ -106,7 +107,7 @@ export default function ValuationWorkspace() {
   }, []);
 
   async function loadHistory() {
-    if (!companyId.trim()) throw new Error("Indica primeiro o ID da empresa.");
+    if (!companyId.trim()) throw new Error("Seleciona primeiro uma empresa.");
     const data = await api<{ valuations: ValuationRow[] }>(`/valuation/companies/${companyId.trim()}/history`);
     setHistory(data.valuations);
     setBaselineId(current => current && data.valuations.some(row => row.id === current) ? current : data.valuations[0]?.id || "");
@@ -164,7 +165,7 @@ export default function ValuationWorkspace() {
 
       <section className="panel">
         <div className="panel-title"><div><h2>Nova avaliação DCF</h2><p>Introduz pressupostos explícitos. Não são inferidos nem preenchidos automaticamente.</p></div></div>
-        <label className="field"><span>ID da empresa</span><input value={companyId} onChange={e => setCompanyId(e.target.value)} placeholder="UUID da empresa" /></label>
+        <CompanyAssetSelector request={api} companyId={companyId} onCompanyChange={id => { setCompanyId(id); setHistory([]); setSelected(null); setComparison(null); setBaselineId(""); setComparisonId(""); }} />
         <label className="field valuation-json"><span>Pressupostos (JSON)</span><textarea value={payload} onChange={e => setPayload(e.target.value)} rows={18} spellCheck={false} placeholder={'{\n  "base_year": 2024,\n  "currency": "USD",\n  "wacc": "0.09",\n  "terminal_growth": "0.025",\n  "net_debt": "100",\n  "diluted_shares": "50",\n  "scenarios": {\n    "BEAR": [{"year": 2025, "revenue": "900", "ebit_margin": "0.18", "tax_rate": "0.25", "da": "35", "capex": "55", "change_nwc": "10"}],\n    "BASE": [{"year": 2025, "revenue": "1000", "ebit_margin": "0.20", "tax_rate": "0.25", "da": "40", "capex": "50", "change_nwc": "10"}],\n    "BULL": [{"year": 2025, "revenue": "1100", "ebit_margin": "0.22", "tax_rate": "0.25", "da": "45", "capex": "48", "change_nwc": "10"}]\n  }\n}'} /></label>
         <p className="muted small">Os valores do exemplo são meramente ilustrativos. Todas as previsões, taxas e dados de capital devem ser validados pelo analista.</p>
         <div className="toolbar bottom-toolbar"><button disabled={busy} onClick={() => void run(calculate)}>{busy ? "A calcular…" : "Calcular e guardar"}</button><button className="secondary" disabled={busy || !companyId.trim()} onClick={() => void run(loadHistory)}>Carregar histórico</button></div>

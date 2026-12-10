@@ -10,3 +10,6 @@ No backend schema, calculation engine, transaction behavior, or production data 
 
 
 Increment 5.25.0 adds the benchmark workflow to the portfolio workspace. Authorized users can register total-return benchmark definitions, append source-attributed index observations, and compare portfolio TWR with benchmark total return over an identical period. The UI displays the API's explicit coverage and methodology limitations; it does not calculate returns, interpolate observations, fabricate data, or perform FX conversion. Benchmark observations remain immutable and duplicate dates are rejected by the backend.
+
+
+Increment 5.24.0 replaces manual company and asset UUID entry with the authenticated company/asset search selector. Portfolio users select an asset from the selected company's registered assets; valuation users select an accessible company. Search reuses the existing tenant-scoped `GET /assets/search` endpoint.
