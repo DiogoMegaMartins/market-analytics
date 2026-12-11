@@ -34,6 +34,17 @@ This sprint adds reproducible container packaging for the API and Next.js fronte
 
    To destroy local database data as well (irreversible): `docker compose -f docker-compose.app.yml down -v`.
 
+### Optional thesis-monitoring worker
+
+The annual metrics pipeline now inserts thesis-monitoring jobs in the same PostgreSQL transaction as the metric run. The standalone worker remains separate from the API and is opt-in in the local Compose stack:
+
+```bash
+docker compose --profile monitoring -f docker-compose.app.yml up --build -d
+docker compose -f docker-compose.app.yml logs --tail=100 monitoring-worker
+```
+
+Without the `monitoring` profile, the worker is not started. The worker polls PostgreSQL and can process queued jobs; it does not send external notifications. This local profile does not deploy or activate a production worker. Production must run the same backend image and command as a separately supervised process with the same database and secret configuration.
+
 The frontend calls the API at `NEXT_PUBLIC_API_BASE_URL`, which is embedded at build time. The default is `http://localhost:8000/api/v1`; change it and rebuild if the browser reaches the API through another origin. The API port and frontend port bind to loopback by default.
 
 ## Migration and rollback discipline
