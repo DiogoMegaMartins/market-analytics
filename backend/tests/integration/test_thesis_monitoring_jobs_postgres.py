@@ -26,8 +26,8 @@ async def test_thesis_monitoring_jobs_schema_is_at_head_and_has_required_constra
                 "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()"
             )))
             constraints = set(await connection.scalars(text(
-                "SELECT constraint_name FROM information_schema.table_constraints "
-                "WHERE table_schema = current_schema() AND table_name = 'thesis_monitoring_jobs'"
+                "SELECT conname FROM pg_constraint "
+                "WHERE conrelid = to_regclass('thesis_monitoring_jobs')"
             )))
         assert revision == "0026_thesis_monitoring_jobs"
         assert {
