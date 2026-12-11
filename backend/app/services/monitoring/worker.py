@@ -32,36 +32,32 @@ async def process_one_job(
 ) -> bool:
     """Claim, process and finalize one job using separate transactions."""
     factory = get_session_factory()
-    async with factory() as session:
-        async with session.begin():
-            job = await claim_next_monitoring_job(
-                session, worker_id=worker_id, lease_seconds=lease_seconds,
-            )
-            job_id = job.id if job is not None else None
+    async with factory() as session, session.begin():
+        job = await claim_next_monitoring_job(
+            session, worker_id=worker_id, lease_seconds=lease_seconds,
+        )
+        job_id = job.id if job is not None else None
     if job_id is None:
         return False
 
     try:
-        async with factory() as session:
-            async with session.begin():
-                await process_thesis_monitoring_job(session, job_id)
-    except Exception as exc:
+        async with factory() as session, session.begin():
+            await process_thesis_monitoring_job(session, job_id)
+    except Exception as exc:  # noqa: BLE001 - persist safe failures and let the lease recover on DB outages
         error_code = exc.code if isinstance(exc, MonitoringJobError) else type(exc).__name__
         logger.warning("Monitoring job failed (job_id=%s, error_code=%s)", job_id, error_code)
-        async with factory() as session:
-            async with session.begin():
-                updated = await fail_monitoring_job(
-                    session, job_id=job_id, worker_id=worker_id, error_code=error_code,
-                )
+        async with factory() as session, session.begin():
+            updated = await fail_monitoring_job(
+                session, job_id=job_id, worker_id=worker_id, error_code=error_code,
+            )
         if not updated:
             logger.warning("Monitoring job lease lost before failure could be recorded (job_id=%s)", job_id)
         return True
 
-    async with factory() as session:
-        async with session.begin():
-            completed = await complete_monitoring_job(
-                session, job_id=job_id, worker_id=worker_id,
-            )
+    async with factory() as session, session.begin():
+        completed = await complete_monitoring_job(
+            session, job_id=job_id, worker_id=worker_id,
+        )
     if not completed:
         # The handler transaction is idempotent; an expired lease can be reclaimed
         # and safely replayed by another worker.
