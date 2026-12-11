@@ -1,0 +1,55 @@
+"""Recipient-safe persistence for in-app thesis alert notifications."""
+from datetime import UTC, datetime
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.auth import CompanyMembership, User
+from app.models.thesis_notifications import ThesisAlertNotification
+
+
+async def create_in_app_alert_notifications(
+    session: AsyncSession, *, company_id: UUID, thesis_id: UUID, alert_id: UUID,
+) -> int:
+    """Persist one in-app receipt per active analyst/admin, idempotently.
+
+    Call in the same transaction that inserts the source alert. In-app delivery
+    is the durable inbox row itself; SENT means the row is queryable by its
+    intended recipient, not that an external provider was contacted.
+    """
+    recipients = list((await session.scalars(
+        select(CompanyMembership.user_id)
+        .join(User, User.id == CompanyMembership.user_id)
+        .where(
+            CompanyMembership.company_id == company_id,
+            CompanyMembership.role.in_(("ANALYST", "ADMIN")),
+            User.is_active.is_(True),
+        )
+        .order_by(CompanyMembership.user_id)
+    )).all())
+    if not recipients:
+        return 0
+    now = datetime.now(UTC)
+    created = 0
+    for recipient_id in recipients:
+        inserted = await session.scalar(
+            insert(ThesisAlertNotification)
+            .values(
+                company_id=company_id,
+                thesis_id=thesis_id,
+                alert_id=alert_id,
+                recipient_user_id=recipient_id,
+                status="SENT",
+                created_at=now,
+                delivered_at=now,
+            )
+            .on_conflict_do_nothing(
+                constraint="uq_thesis_alert_notification_recipient",
+            )
+            .returning(ThesisAlertNotification.id)
+        )
+        if inserted is not None:
+            created += 1
+    return created
