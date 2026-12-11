@@ -1,19 +1,20 @@
 # Sprint 4.4.1 — Automated Thesis Monitoring Foundation
 
-**Status:** PARTIALLY IMPLEMENTED — durable queue, standalone worker, lease renewal, retries, automatic enqueue, queue metrics, and idempotent per-recipient in-app alert receipts are implemented. Production deployment, periodic reconciliation sweep, and external notification channels remain pending.  
+**Status:** PARTIALLY IMPLEMENTED — durable queue, standalone worker, lease renewal, retries, automatic enqueue, queue metrics, idempotent per-recipient in-app alert receipts, and bounded tenant-scoped periodic reconciliation are implemented. Production deployment and external notification channels remain pending.  
 **Tracking:** GitHub issue #75  
 **Scope:** durable execution and in-app alert delivery; no external notification provider is enabled by default.
 
 ## Implemented
 
-- Alembic revisions `0026_thesis_monitoring_jobs` and `0027_monitoring_audit_actor`.
+- Alembic revisions `0026_thesis_monitoring_jobs`, `0027_monitoring_audit_actor` and `0028_thesis_alert_notifications`.
 - Tenant-scoped PostgreSQL jobs with company, thesis and immutable thesis-version references.
 - Idempotent enqueue, atomic concurrent claim using `FOR UPDATE SKIP LOCKED`, lease expiry/reclaim, bounded attempts, exponential backoff with jitter, and sanitized error codes.
 - Standalone worker with independent claim, handler and completion/failure transactions; lease heartbeat; graceful SIGINT/SIGTERM handling.
 - Deterministic monitoring handler that creates idempotent thesis alerts and append-only audit events. System-generated events use a null actor; alerts require human review and never invalidate a thesis automatically.
-- Alembic revision `0028_thesis_alert_notifications` adds tenant-scoped, per-recipient delivery receipts with a unique `(alert_id, recipient_user_id)` key. New alerts from both the worker and on-demand API create receipts in the same transaction for the active thesis owner and active company Admins.
+- Per-recipient in-app alert receipts with a unique `(alert_id, recipient_user_id)` key. New alerts from both the worker and on-demand API create receipts in the same transaction for the active thesis owner and active company Admins.
 - Authenticated in-app inbox endpoints list only the current user's receipts within the requested company and allow idempotent read acknowledgement. `SENT` means persisted and available in-app; no external provider is contacted.
-- Automatic enqueue for active theses/current versions after successful annual metric persistence, in the same PostgreSQL transaction as the `FinancialMetricRun`.
+- Automatic enqueue for active theses/current versions after annual metric persistence, in the same PostgreSQL transaction as the `FinancialMetricRun`.
+- Bounded reconciliation command scoped to one explicitly supplied company, optionally pinned to a metric run, limited to 1–500 active theses/current versions, and using the producer's exact idempotency key. It repairs missing enqueues without global tenant scans or replaying older thesis versions.
 - Opt-in local Compose service under the `monitoring` profile. The default Compose stack does not start the worker.
 - Prometheus queue metrics for state counts, oldest ready-job age, expired leases and database availability, using bounded labels and read-only PostgreSQL aggregates.
 - PostgreSQL concurrency/recovery tests, worker tests, and CI validation. The merged Compose-profile PR also passed frontend build, browser E2E, backend quality, PostgreSQL, authenticated acceptance, and container-image verification. Security scans passed before merge.
@@ -25,6 +26,14 @@ The worker is invoked with:
 ```bash
 python -m app.services.monitoring.worker
 ```
+
+Run the reconciliation command periodically from an external scheduler, once per company:
+
+```bash
+python -m app.services.monitoring.reconcile --company-id <COMPANY_UUID> --limit 100
+```
+
+An optional `--metric-run-id` pins the operation to a specific run. The command does not enumerate companies; the scheduler must supply the tenant ID. It commits one bounded company batch per invocation.
 
 For local Compose integration:
 
@@ -39,9 +48,8 @@ The worker and on-demand monitoring path persist in-app receipts alongside new a
 
 ## Remaining work
 
-1. **Periodic reconciliation:** add a bounded, tenant-safe sweep that can enqueue missing monitoring work using stable idempotency keys, without scanning every company on each poll or reprocessing stale/incompatible metric runs.
-2. **Production worker deployment:** identify the actual hosting/orchestration provider, configure a separately supervised process with the same backend image and database/secret configuration, and validate health, restart, shutdown and recovery behaviour. No production deployment has been performed.
-3. **External channels:** only in a separate explicitly configured phase, with provider review, opt-in, managed secrets, retry policy and delivery tests.
+1. **Production worker deployment:** identify the actual hosting/orchestration provider, configure a separately supervised process with the same backend image and database/secret configuration, and validate health, restart, shutdown and recovery behaviour. No production deployment has been performed.
+2. **External channels:** only in a separate explicitly configured phase, with provider review, opt-in, managed secrets, retry policy and delivery tests.
 
 ## Safety and acceptance gates
 
