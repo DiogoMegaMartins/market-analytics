@@ -1,8 +1,13 @@
+from datetime import date, datetime, timezone
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 
-from app.services.metrics.evolution import build_financial_evolution
+from app.services.metrics.evolution import (
+    build_financial_evolution,
+    select_compatible_metric_runs,
+)
 
 
 def _metric(metric_id, value, unit="USD", status="CALCULATED"):
@@ -91,3 +96,63 @@ def test_financial_evolution_route_is_company_scoped():
     assert route is not None and "GET" in route.methods
     assert any(getattr(dependency.dependency, "__name__", "") == "require_company_access"
                for dependency in router.dependencies)
+
+
+
+def _run(year, version, created, *, policy="LATEST_RESTATED", cutoff=None, run_id=None):
+    return SimpleNamespace(
+        id=run_id or f"{year}-{version}-{created}",
+        fiscal_year=year,
+        engine_version=version,
+        resolution_policy=policy,
+        as_known_at=cutoff,
+        created_at=datetime.fromisoformat(created).replace(tzinfo=timezone.utc),
+    )
+
+
+def test_metric_evolution_selects_latest_shared_engine_version():
+    runs = [
+        _run(2023, "metrics-v1", "2025-01-01T00:00:00"),
+        _run(2023, "metrics-v2", "2025-02-01T00:00:00"),
+        _run(2024, "metrics-v1", "2025-03-01T00:00:00"),
+        _run(2024, "metrics-v2", "2025-04-01T00:00:00"),
+    ]
+    previous, current = select_compatible_metric_runs(
+        runs,
+        from_fiscal_year=2023,
+        to_fiscal_year=2024,
+        resolution_policy="LATEST_RESTATED",
+        as_known_at=None,
+    )
+    assert previous.engine_version == current.engine_version == "metrics-v2"
+
+
+def test_metric_evolution_does_not_mix_resolution_policies_or_cutoffs():
+    cutoff = date(2024, 12, 31)
+    runs = [
+        _run(2023, "metrics-v1", "2025-01-01T00:00:00",
+             policy="AS_KNOWN_AT", cutoff=cutoff),
+        _run(2024, "metrics-v1", "2025-02-01T00:00:00",
+             policy="LATEST_RESTATED"),
+    ]
+    assert select_compatible_metric_runs(
+        runs,
+        from_fiscal_year=2023,
+        to_fiscal_year=2024,
+        resolution_policy="LATEST_RESTATED",
+        as_known_at=None,
+    ) is None
+
+
+def test_metric_evolution_returns_no_pair_for_different_engine_versions():
+    runs = [
+        _run(2023, "metrics-v1", "2025-01-01T00:00:00"),
+        _run(2024, "metrics-v2", "2025-02-01T00:00:00"),
+    ]
+    assert select_compatible_metric_runs(
+        runs,
+        from_fiscal_year=2023,
+        to_fiscal_year=2024,
+        resolution_policy="LATEST_RESTATED",
+        as_known_at=None,
+    ) is None

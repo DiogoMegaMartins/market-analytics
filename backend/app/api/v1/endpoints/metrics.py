@@ -12,7 +12,10 @@ from app.models.financial_data import FinancialMetricResult, FinancialMetricRun
 from app.models.identity import Company
 from app.platform.database.session import get_db_session
 from app.services.financial_data.quarter_derivation import FinancialQuarterDerivationService
-from app.services.metrics.evolution import build_financial_evolution
+from app.services.metrics.evolution import (
+    build_financial_evolution,
+    select_compatible_metric_runs,
+)
 from app.services.metrics.persistence import FinancialMetricsService
 
 router = APIRouter(tags=["financial-metrics"], dependencies=[Depends(require_company_access)])
@@ -94,32 +97,73 @@ async def get_company_financial_evolution(
     from_fiscal_year: int = Query(..., ge=1900, le=2200),
     to_fiscal_year: int = Query(..., ge=1900, le=2200),
     materiality_threshold_pct: Decimal = Query(default=Decimal(10), gt=0, le=1000),
+    resolution_policy: ResolutionPolicy = Query(default=ResolutionPolicy.LATEST_RESTATED),
+    as_known_at: date | None = Query(default=None),
     session: AsyncSession = Depends(get_db_session),
 ) -> dict:
-    """Compare persisted annual metric runs and flag heuristic material changes."""
+    """Compare annual runs created under the same point-in-time and engine policy."""
     if from_fiscal_year >= to_fiscal_year:
         raise HTTPException(status_code=422, detail="from_fiscal_year must be earlier than to_fiscal_year")
     if to_fiscal_year - from_fiscal_year > 15:
         raise HTTPException(status_code=422, detail="Fiscal year comparison window cannot exceed 15 years")
+    if resolution_policy == ResolutionPolicy.AS_KNOWN_AT and as_known_at is None:
+        raise HTTPException(status_code=422, detail="AS_KNOWN_AT requires as_known_at")
     if await session.get(Company, company_id) is None:
         raise HTTPException(status_code=404, detail="Company not found")
 
     years = [from_fiscal_year, to_fiscal_year]
+    stmt = select(FinancialMetricRun).where(
+        FinancialMetricRun.company_id == company_id,
+        FinancialMetricRun.fiscal_year.in_(years),
+        FinancialMetricRun.resolution_policy == resolution_policy.value,
+    )
+    if as_known_at is None:
+        stmt = stmt.where(FinancialMetricRun.as_known_at.is_(None))
+    else:
+        stmt = stmt.where(FinancialMetricRun.as_known_at == as_known_at)
     runs = list((await session.scalars(
-        select(FinancialMetricRun)
-        .where(
-            FinancialMetricRun.company_id == company_id,
-            FinancialMetricRun.fiscal_year.in_(years),
+        stmt.order_by(
+            FinancialMetricRun.fiscal_year,
+            FinancialMetricRun.created_at.desc(),
+            FinancialMetricRun.id.desc(),
         )
-        .order_by(FinancialMetricRun.fiscal_year, FinancialMetricRun.created_at.desc(),
-                  FinancialMetricRun.id.desc())
     )).all())
-    latest_by_year = {}
-    for run in runs:
-        latest_by_year.setdefault(run.fiscal_year, run)
 
+    selected = select_compatible_metric_runs(
+        runs,
+        from_fiscal_year=from_fiscal_year,
+        to_fiscal_year=to_fiscal_year,
+        resolution_policy=resolution_policy.value,
+        as_known_at=as_known_at,
+    )
+    if selected is None:
+        available_years = sorted({run.fiscal_year for run in runs})
+        missing = [year for year in years if year not in available_years]
+        engine_versions = {
+            str(year): sorted({
+                run.engine_version for run in runs if run.fiscal_year == year
+            })
+            for year in years
+        }
+        return {
+            "company_id": str(company_id),
+            "comparison": {"from_fiscal_year": from_fiscal_year, "to_fiscal_year": to_fiscal_year},
+            "resolution_policy": resolution_policy.value,
+            "as_known_at": as_known_at.isoformat() if as_known_at else None,
+            "status": "INSUFFICIENT_DATA" if missing else "INCOMPATIBLE_RUNS",
+            "missing_fiscal_years": missing,
+            "available_fiscal_years": available_years,
+            "available_engine_versions": engine_versions,
+            "analyst_review_required": True,
+        }
+
+    previous_run, current_run = selected
+    selected_runs = {
+        from_fiscal_year: previous_run,
+        to_fiscal_year: current_run,
+    }
     metrics_by_year = {year: [] for year in years}
-    for year, run in latest_by_year.items():
+    for year, run in selected_runs.items():
         results = list((await session.scalars(
             select(FinancialMetricResult)
             .where(FinancialMetricResult.run_id == run.id)
@@ -132,17 +176,6 @@ async def get_company_financial_evolution(
             for item in results
         ]
 
-    if from_fiscal_year not in latest_by_year or to_fiscal_year not in latest_by_year:
-        missing = [year for year in years if year not in latest_by_year]
-        return {
-            "company_id": str(company_id),
-            "comparison": {"from_fiscal_year": from_fiscal_year, "to_fiscal_year": to_fiscal_year},
-            "status": "INSUFFICIENT_DATA",
-            "missing_fiscal_years": missing,
-            "available_fiscal_years": sorted(latest_by_year),
-            "analyst_review_required": True,
-        }
-
     result = build_financial_evolution(
         company_id=str(company_id),
         from_fiscal_year=from_fiscal_year,
@@ -152,14 +185,17 @@ async def get_company_financial_evolution(
         threshold_pct=materiality_threshold_pct,
     )
     result["status"] = "COMPLETED"
+    result["resolution_policy"] = resolution_policy.value
+    result["as_known_at"] = as_known_at.isoformat() if as_known_at else None
     result["metric_runs"] = {
         str(year): {
-            "run_id": str(latest_by_year[year].id),
-            "engine_version": latest_by_year[year].engine_version,
-            "resolution_policy": latest_by_year[year].resolution_policy,
-            "status": latest_by_year[year].status,
-            "created_at": latest_by_year[year].created_at.isoformat(),
+            "run_id": str(run.id),
+            "engine_version": run.engine_version,
+            "resolution_policy": run.resolution_policy,
+            "as_known_at": run.as_known_at.isoformat() if run.as_known_at else None,
+            "status": run.status,
+            "created_at": run.created_at.isoformat(),
         }
-        for year in years
+        for year, run in selected_runs.items()
     }
     return result

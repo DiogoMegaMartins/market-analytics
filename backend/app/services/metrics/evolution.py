@@ -9,6 +9,47 @@ VALID_STATUSES = {"CALCULATED"}
 DEFAULT_MATERIALITY_THRESHOLD_PCT = Decimal(10)
 
 
+def select_compatible_metric_runs(
+    runs: list[Any],
+    *,
+    from_fiscal_year: int,
+    to_fiscal_year: int,
+    resolution_policy: str,
+    as_known_at: Any,
+) -> tuple[Any, Any] | None:
+    """Select the newest comparable pair without mixing policy, cutoff or engine versions."""
+    eligible = [
+        run for run in runs
+        if run.resolution_policy == resolution_policy
+        and run.as_known_at == as_known_at
+        and run.fiscal_year in {from_fiscal_year, to_fiscal_year}
+    ]
+    by_year_and_version: dict[int, dict[str, list[Any]]] = {}
+    for run in eligible:
+        by_year_and_version.setdefault(run.fiscal_year, {}).setdefault(
+            run.engine_version, []
+        ).append(run)
+
+    previous_versions = set(by_year_and_version.get(from_fiscal_year, {}))
+    current_versions = set(by_year_and_version.get(to_fiscal_year, {}))
+    common_versions = previous_versions & current_versions
+    if not common_versions:
+        return None
+
+    def latest(items: list[Any]) -> Any:
+        return max(items, key=lambda run: (run.created_at, str(run.id)))
+
+    current_candidates = [
+        latest(by_year_and_version[to_fiscal_year][version])
+        for version in common_versions
+    ]
+    current_run = latest(current_candidates)
+    previous_run = latest(
+        by_year_and_version[from_fiscal_year][current_run.engine_version]
+    )
+    return previous_run, current_run
+
+
 def _decimal(value: Any) -> Decimal | None:
     if value is None:
         return None
@@ -108,7 +149,7 @@ def build_financial_evolution(
             "fair_value_modified": False,
             "investment_recommendation_generated": False,
             "limitations": [
-                "Only the latest persisted metric run for each selected fiscal year is compared.",
+                "Only runs with the same resolution policy, as-known-at cutoff and engine version are compared.",
                 "A 10% relative threshold is an initial heuristic, not a validated materiality standard.",
                 "The threshold is not sector- or metric-specific and requires analyst calibration.",
                 "Negative or zero prior values are flagged for review rather than assigned relative materiality.",
