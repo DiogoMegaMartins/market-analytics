@@ -14,6 +14,7 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.auth import CompanyMembership
 from app.models.financial_data import FinancialMetricRun
 from app.models.thesis import InvestmentThesis, InvestmentThesisVersion
 from app.models.thesis_monitoring_job import ThesisMonitoringJob
@@ -57,6 +58,16 @@ async def enqueue_monitoring_job(
     )
     if thesis_version_exists is None:
         raise ValueError("thesis version does not belong to the supplied company and thesis")
+
+    if requested_by_user_id is not None:
+        membership_exists = await session.scalar(
+            select(CompanyMembership.id).where(
+                CompanyMembership.user_id == requested_by_user_id,
+                CompanyMembership.company_id == company_id,
+            )
+        )
+        if membership_exists is None:
+            raise ValueError("requesting user is not a member of the supplied company")
 
     if metric_run_id is not None:
         metric_run_exists = await session.scalar(
