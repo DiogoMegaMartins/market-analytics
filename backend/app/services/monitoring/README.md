@@ -1,6 +1,6 @@
 # Monitoring and Alert Delivery
 
-**Estado: IN PROGRESS — produtor automático, fila PostgreSQL, worker standalone e inbox in-app com recibos por destinatário implementados; deployment de produção e canais externos continuam pendentes.**
+**Estado: IN PROGRESS — produtor automático, fila PostgreSQL, worker standalone, inbox in-app e reconciliação tenant-scoped implementados; deployment de produção e canais externos continuam pendentes.**
 
 A API mantém o endpoint on-demand `POST /thesis/{thesis_id}/monitor`. A fila durável suporta enqueue idempotente, claim concorrente com `FOR UPDATE SKIP LOCKED`, leases, recuperação e retries.
 
@@ -16,6 +16,16 @@ Configuração opcional:
 - `THESIS_MONITORING_LEASE_SECONDS`: duração do lease (predefinição 300 segundos).
 
 O worker **não é iniciado pelo processo API**. O cálculo anual de métricas enfileira automaticamente um job por tese ativa e versão atual, na mesma transação PostgreSQL do `FinancialMetricRun`. A chave idempotente associa o job ao run e à versão da tese. O endpoint on-demand continua disponível. O claim é confirmado antes do handler; o handler e a conclusão/falha usam transações separadas. A execução é limitada à versão de tese e à empresa gravadas no job. Erros persistidos são códigos sanitizados, não mensagens de exceção.
+
+## Periodic reconciliation
+
+A reconciliação é um comando one-shot, tenant-scoped e bounded. Deve ser agendada externamente por empresa, sem fazer um scan global a cada polling:
+
+```bash
+python -m app.services.monitoring.reconcile --company-id <COMPANY_UUID> --limit 100
+```
+
+Pode ser indicado um `--metric-run-id` para reconciliar um run específico. Sem esse argumento, é escolhido o run mais recente da empresa. O limite permitido é 1–500 teses ativas; só é considerada a versão atual de cada tese. A chave idempotente é a mesma do produtor normal (`metric-run:{run_id}:version:{version_id}`), pelo que a reconciliação repara enqueues em falta sem duplicar jobs já existentes ou reprocessar versões antigas. O comando não descobre empresas nem percorre tenants por si: o scheduler/orquestrador tem de fornecer explicitamente o company ID. A transação é confirmada apenas depois de todos os enqueues desse lote.
 
 Os eventos gerados pelo worker usam `actor_user_id = NULL` para não atribuir falsamente ações automáticas a um utilizador. Eventos iniciados por utilizadores continuam a registar o respetivo ator. Alertas são determinísticos e exigem revisão humana; não há invalidação automática de teses nem canais externos de notificação. Quando um alerta novo é criado (pelo worker ou endpoint on-demand), a mesma transação grava um recibo in-app ao proprietário da tese e aos membros ativos `ADMIN` da empresa. A chave única `(alert_id, recipient_user_id)` evita duplicados. `SENT` significa que o recibo está persistido e disponível na inbox interna; não significa envio por email/SMS/push.
 
