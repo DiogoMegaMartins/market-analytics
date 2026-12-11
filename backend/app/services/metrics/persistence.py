@@ -14,8 +14,6 @@ from app.models.financial_data import (
     FinancialQualityFinding,
     NormalizedFinancialFact,
 )
-from app.models.thesis import InvestmentThesis, InvestmentThesisVersion
-from app.services.monitoring.job_queue import enqueue_monitoring_job
 from app.services.metrics.calculator import (
     METRICS_VERSION,
     calculate_annual_metrics,
@@ -123,6 +121,9 @@ class FinancialMetricsService:
                 created_at=datetime.now(UTC),
             ))
         await session.flush()
+
+        from app.models.thesis import InvestmentThesis, InvestmentThesisVersion
+        from app.services.monitoring.job_queue import enqueue_monitoring_job
 
         # Queue monitoring against each active thesis's immutable current version.
         # Jobs share the metric-run transaction so a committed run cannot be
