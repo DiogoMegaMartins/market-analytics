@@ -2,7 +2,7 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,10 +37,14 @@ async def create_in_app_alert_notifications(
     recipients = list((await session.scalars(
         select(CompanyMembership.user_id)
         .join(User, User.id == CompanyMembership.user_id)
+        .join(InvestmentThesis, InvestmentThesis.id == thesis_id)
         .where(
             CompanyMembership.company_id == company_id,
-            CompanyMembership.role.in_(("ANALYST", "ADMIN")),
             User.is_active.is_(True),
+            or_(
+                CompanyMembership.user_id == InvestmentThesis.owner_user_id,
+                CompanyMembership.role == "ADMIN",
+            ),
         )
         .order_by(CompanyMembership.user_id)
     )).all())
