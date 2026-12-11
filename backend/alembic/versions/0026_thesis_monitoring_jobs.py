@@ -48,18 +48,18 @@ def upgrade() -> None:
                   server_default=sa.text("now()")),
         sa.UniqueConstraint("company_id", "thesis_id", "idempotency_key", name="uq_thesis_monitoring_jobs_thesis_idempotency"),
         sa.CheckConstraint("job_type IN ('THESIS_MONITOR')",
-                           name="ck_thesis_monitoring_jobs_type"),
+                           name="type"),
         sa.CheckConstraint("status IN ('PENDING','PROCESSING','RETRY','COMPLETED','DEAD')",
-                           name="ck_thesis_monitoring_jobs_status"),
+                           name="status"),
         sa.CheckConstraint("attempts >= 0 AND max_attempts > 0 AND attempts <= max_attempts",
-                           name="ck_thesis_monitoring_jobs_attempts"),
+                           name="attempts"),
         sa.CheckConstraint(
             "status <> 'PROCESSING' OR "
             "(locked_by IS NOT NULL AND locked_at IS NOT NULL AND lease_expires_at IS NOT NULL)",
-            name="ck_thesis_monitoring_jobs_lease",
+            name="lease",
         ),
         sa.CheckConstraint("status <> 'COMPLETED' OR completed_at IS NOT NULL",
-                           name="ck_thesis_monitoring_jobs_completed"),
+                           name="completed"),
     )
     op.create_index(
         "ix_thesis_monitoring_jobs_queue", "thesis_monitoring_jobs",
