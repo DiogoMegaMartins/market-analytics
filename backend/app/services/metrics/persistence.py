@@ -15,13 +15,13 @@ from app.models.financial_data import (
     NormalizedFinancialFact,
 )
 from app.models.thesis import InvestmentThesis, InvestmentThesisVersion
+from app.services.monitoring.job_queue import enqueue_monitoring_job
 from app.services.metrics.calculator import (
     METRICS_VERSION,
     calculate_annual_metrics,
     calculate_growth,
 )
 from app.services.metrics.quality import validate_fact_set
-from app.services.monitoring.job_queue import enqueue_monitoring_job
 
 
 class FinancialMetricsService:
