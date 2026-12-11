@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.services.monitoring import worker
 from app.services.monitoring.job_queue import enqueue_monitoring_job
+from app.services.monitoring.thesis_monitor import process_thesis_monitoring_job
 
 DATABASE_URL = os.getenv("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not DATABASE_URL, reason="TEST_DATABASE_URL is not configured")
@@ -93,6 +94,12 @@ async def test_worker_processes_job_and_writes_system_audit_events(monkeypatch):
             )
         assert job_id is not None
         assert await worker.process_one_job(worker_id="worker-e2e", lease_seconds=1)
+
+        # Replaying the same detection is safe: the database uniqueness key
+        # and INSERT .. ON CONFLICT prevent a duplicate alert or initial event.
+        async with sessions() as session, session.begin():
+            replay_result = await process_thesis_monitoring_job(session, job_id)
+        assert replay_result["created_alerts"] == 0
 
         async with sessions() as session:
             job_status = await session.scalar(text(

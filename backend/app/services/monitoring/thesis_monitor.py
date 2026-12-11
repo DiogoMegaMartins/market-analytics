@@ -6,6 +6,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.financial_data import FinancialMetricResult, FinancialMetricRun
@@ -121,37 +122,38 @@ async def process_thesis_monitoring_job(session: AsyncSession, job_id: UUID) -> 
                 }))
 
         for alert_type, details in detected:
-            existing = await session.scalar(select(InvestmentThesisAlert.id).where(
-                InvestmentThesisAlert.thesis_id == thesis.id,
-                InvestmentThesisAlert.version_id == version.id,
-                InvestmentThesisAlert.assumption_id == item["assumption_id"],
-                InvestmentThesisAlert.metric_run_id == run.id,
-                InvestmentThesisAlert.alert_type == alert_type,
-            ))
-            if existing is not None:
-                continue
-            alert = InvestmentThesisAlert(
-                thesis_id=thesis.id, version_id=version.id,
-                assumption_id=item["assumption_id"], metric_run_id=run.id,
-                alert_type=alert_type, status="PENDING",
-                summary=(
-                    "Potential quantitative assumption breach"
-                    if alert_type == "THRESHOLD_BREACH"
-                    else "Material quantitative metric change"
-                ),
-                details=details, created_at=now, updated_at=now,
+            # The unique detection key is the final concurrency guard. A
+            # preflight SELECT alone is racy when multiple workers process the
+            # same thesis and metric run at the same time.
+            alert_id = await session.scalar(
+                insert(InvestmentThesisAlert)
+                .values(
+                    thesis_id=thesis.id, version_id=version.id,
+                    assumption_id=item["assumption_id"], metric_run_id=run.id,
+                    alert_type=alert_type, status="PENDING",
+                    summary=(
+                        "Potential quantitative assumption breach"
+                        if alert_type == "THRESHOLD_BREACH"
+                        else "Material quantitative metric change"
+                    ),
+                    details=details, created_at=now, updated_at=now,
+                )
+                .on_conflict_do_nothing(
+                    constraint="uq_thesis_alert_detection",
+                )
+                .returning(InvestmentThesisAlert.id)
             )
-            session.add(alert)
-            await session.flush()
-            # System-generated audit events have no human actor. The nullable
-            # actor preserves provenance instead of attributing work to the owner.
+            if alert_id is None:
+                continue
+            # Emit the initial alert event only for the transaction that
+            # actually inserted the alert.
             session.add(InvestmentThesisAlertEvent(
-                alert_id=alert.id, from_status=None, to_status="PENDING",
+                alert_id=alert_id, from_status=None, to_status="PENDING",
                 actor_user_id=None,
                 comment="Detected deterministically by the monitoring worker; analyst review required.",
                 created_at=now,
             ))
-            created_ids.append(str(alert.id))
+            created_ids.append(str(alert_id))
 
     session.add(InvestmentThesisEvent(
         thesis_id=thesis.id, version_id=version.id,
