@@ -1,6 +1,6 @@
 # Monitoring and Alert Delivery
 
-**Estado: IN PROGRESS — produtor automático, fila PostgreSQL e worker standalone implementados; deployment de produção e entrega externa de alertas continuam pendentes.**
+**Estado: IN PROGRESS — produtor automático, fila PostgreSQL, worker standalone e inbox in-app com recibos por destinatário implementados; deployment de produção e canais externos continuam pendentes.**
 
 A API mantém o endpoint on-demand `POST /thesis/{thesis_id}/monitor`. A fila durável suporta enqueue idempotente, claim concorrente com `FOR UPDATE SKIP LOCKED`, leases, recuperação e retries.
 
@@ -17,7 +17,7 @@ Configuração opcional:
 
 O worker **não é iniciado pelo processo API**. O cálculo anual de métricas enfileira automaticamente um job por tese ativa e versão atual, na mesma transação PostgreSQL do `FinancialMetricRun`. A chave idempotente associa o job ao run e à versão da tese. O endpoint on-demand continua disponível. O claim é confirmado antes do handler; o handler e a conclusão/falha usam transações separadas. A execução é limitada à versão de tese e à empresa gravadas no job. Erros persistidos são códigos sanitizados, não mensagens de exceção.
 
-Os eventos gerados pelo worker usam `actor_user_id = NULL` para não atribuir falsamente ações automáticas a um utilizador. Eventos iniciados por utilizadores continuam a registar o respetivo ator. Alertas são determinísticos e exigem revisão humana; não há invalidação automática de teses nem canais externos de notificação.
+Os eventos gerados pelo worker usam `actor_user_id = NULL` para não atribuir falsamente ações automáticas a um utilizador. Eventos iniciados por utilizadores continuam a registar o respetivo ator. Alertas são determinísticos e exigem revisão humana; não há invalidação automática de teses nem canais externos de notificação. Quando um alerta novo é criado (pelo worker ou endpoint on-demand), a mesma transação grava um recibo in-app por membro ativo com papel `ANALYST` ou `ADMIN`. A chave única `(alert_id, recipient_user_id)` evita duplicados. `SENT` significa que o recibo está persistido e disponível na inbox interna; não significa envio por email/SMS/push.
 
 ## Queue metrics
 
@@ -29,4 +29,4 @@ O endpoint Prometheus `GET /metrics` inclui agora métricas agregadas da fila, c
 
 As métricas não incluem IDs de empresas, teses, utilizadores ou jobs. Se a base de dados estiver indisponível, o endpoint continua a devolver as restantes métricas e assinala `database_up = 0` para a fila. A consulta é global e agregada, não altera estados nem reclama jobs.
 
-Para execução local integrada, pode iniciar o serviço Compose opcional com `docker compose --profile monitoring -f docker-compose.app.yml up --build -d`. Sem esse perfil, o worker não arranca. Ainda não existe deployment do worker em produção, delivery receipts ou canais externos de notificação. A fila pode acumular jobs até existir um worker ativo; a API não os processa em background.
+Para execução local integrada, pode iniciar o serviço Compose opcional com `docker compose --profile monitoring -f docker-compose.app.yml up --build -d`. Sem esse perfil, o worker não arranca. A inbox autenticada está disponível em `GET /thesis/companies/{company_id}/notifications`; `PATCH /thesis/companies/{company_id}/notifications/{notification_id}/read` marca a leitura. O utilizador só consulta os próprios recibos e a rota confirma a empresa da tese. Ainda não existe deployment do worker em produção nem canais externos de notificação. A fila pode acumular jobs até existir um worker ativo; a API não os processa em background.
