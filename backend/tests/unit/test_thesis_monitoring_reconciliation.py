@@ -39,6 +39,7 @@ async def test_reconciliation_is_company_scoped_bounded_and_idempotent(monkeypat
         "metric_run_id": str(run_id),
         "theses_scanned": 2,
         "jobs_enqueued": 1,
+        "next_after_thesis_id": str(thesis_b),
     }
     assert [call["thesis_id"] for call in calls] == [thesis_a, thesis_b]
     assert all(call["company_id"] == company_id for call in calls)
