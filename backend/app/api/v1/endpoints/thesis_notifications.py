@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.dependencies import require_company_access
+from app.models.thesis import InvestmentThesis
 from app.models.thesis_alert import InvestmentThesisAlert
 from app.models.thesis_notifications import ThesisAlertNotification
 from app.platform.database.session import get_db_session
