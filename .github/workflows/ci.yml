@@ -141,14 +141,14 @@ jobs:
         working-directory: backend
         run: |
           alembic current
-          test "$(alembic current | grep -o '0025_sec_sic_classification')" = "0025_sec_sic_classification"
+          test "$(alembic current | grep -o '0026_thesis_monitoring_jobs')" = "0026_thesis_monitoring_jobs"
       - name: Verify migration downgrade and upgrade
         working-directory: backend
         run: |
           alembic downgrade 0018_point_in_time_contract
           test "$(alembic current | grep -o '0018_point_in_time_contract')" = "0018_point_in_time_contract"
           alembic upgrade head
-          test "$(alembic current | grep -o '0025_sec_sic_classification')" = "0025_sec_sic_classification"
+          test "$(alembic current | grep -o '0026_thesis_monitoring_jobs')" = "0026_thesis_monitoring_jobs"
       - name: Run backend and PostgreSQL tests
         working-directory: backend
         run: pytest -q --junitxml=pytest-junit.xml
@@ -160,7 +160,7 @@ jobs:
         working-directory: backend
         run: |
           alembic upgrade head
-          test "$(alembic current | grep -o '0025_sec_sic_classification')" = "0025_sec_sic_classification"
+          test "$(alembic current | grep -o '0026_thesis_monitoring_jobs')" = "0026_thesis_monitoring_jobs"
       - name: API health smoke test
         working-directory: backend
         shell: bash
@@ -236,7 +236,7 @@ jobs:
         shell: bash
         run: |
           alembic current
-          alembic current | grep -q "0025_sec_sic_classification"
+          alembic current | grep -q "0026_thesis_monitoring_jobs"
       - name: Run PostgreSQL integration suite
         working-directory: backend
         run: pytest -q --junitxml=pytest-neon-integration.xml
