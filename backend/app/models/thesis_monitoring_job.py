@@ -58,15 +58,15 @@ class ThesisMonitoringJob(UUIDPrimaryKeyMixin, Base):
     )
     idempotency_key: Mapped[str] = mapped_column(sa.String(200), nullable=False)
     payload: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=sa.literal_column("'{}'::jsonb"))
-    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
-    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=8, server_default="8")
+    attempts: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0, server_default="0")
+    max_attempts: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=8, server_default="8")
     available_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
     )
     locked_by: Mapped[str | None] = mapped_column(sa.String(120))
     locked_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     lease_expires_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
-    last_error: Mapped[str | None] = mapped_column(Text)
+    last_error: Mapped[str | None] = mapped_column(sa.Text)
     completed_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
