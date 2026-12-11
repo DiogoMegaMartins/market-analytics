@@ -15,6 +15,7 @@ from app.models.thesis import InvestmentThesis, InvestmentThesisEvent, Investmen
 from app.models.thesis_alert import InvestmentThesisAlert, InvestmentThesisAlertEvent
 from app.models.thesis_evidence import InvestmentThesisEvidenceLink
 from app.platform.database.session import get_db_session
+from app.services.monitoring.notifications import create_in_app_alert_notifications
 from app.services.thesis.evaluation import evaluate_thesis_assumptions, material_change
 
 router = APIRouter(tags=["investment-thesis"], dependencies=[Depends(require_company_access)])
@@ -371,6 +372,7 @@ async def monitor_thesis(
         previous_by_metric = {r.metric_id: r for r in previous_rows if r.status == "CALCULATED" and r.value is not None}
     current_by_metric = {r.metric_id: r for r in rows if r.status == "CALCULATED" and r.value is not None}
     created = []
+    notifications_created = 0
     now = datetime.now(UTC)
     for item in evaluation["assumption_evaluations"]:
         detected = ([ ("THRESHOLD_BREACH", {"evaluation": item}) ]
@@ -397,6 +399,9 @@ async def monitor_thesis(
             await session.flush()
             session.add(InvestmentThesisAlertEvent(alert_id=alert.id, from_status=None, to_status="PENDING",
                 actor_user_id=request.state.authenticated_user.id, comment="Detected deterministically; analyst review required.", created_at=now))
+            notifications_created += await create_in_app_alert_notifications(
+                session, company_id=thesis.company_id, thesis_id=thesis.id, alert_id=alert.id,
+            )
             created.append(alert)
     event = InvestmentThesisEvent(thesis_id=thesis.id, version_id=version.id,
         event_type="DETERMINISTIC_MONITORING", decision="ALERTS_CREATED" if created else "NO_NEW_ALERTS",
@@ -407,7 +412,7 @@ async def monitor_thesis(
     session.add(event)
     await session.commit()
     return {"thesis_id": str(thesis.id), "metric_run_id": str(run.id), "fiscal_year": run.fiscal_year,
-        "created_alerts": len(created), "alerts": [{"id": str(a.id), "assumption_id": a.assumption_id,
+        "created_alerts": len(created), "notifications_created": notifications_created, "alerts": [{"id": str(a.id), "assumption_id": a.assumption_id,
             "alert_type": a.alert_type, "status": a.status, "summary": a.summary} for a in created],
         "automatic_invalidation": False, "materiality_percent": str(MATERIAL_CHANGE_PERCENT)}
 

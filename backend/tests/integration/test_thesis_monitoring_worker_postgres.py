@@ -100,6 +100,7 @@ async def test_worker_processes_job_and_writes_system_audit_events(monkeypatch):
         async with sessions() as session, session.begin():
             replay_result = await process_thesis_monitoring_job(session, job_id)
         assert replay_result["created_alerts"] == 0
+        assert replay_result["notifications_created"] == 0
 
         async with sessions() as session:
             job_status = await session.scalar(text(
@@ -108,6 +109,10 @@ async def test_worker_processes_job_and_writes_system_audit_events(monkeypatch):
             alert_count = await session.scalar(text(
                 "SELECT count(*) FROM investment_thesis_alerts WHERE thesis_id = :id"
             ), {"id": thesis_id})
+            notification_rows = list((await session.execute(text(
+                "SELECT recipient_user_id, status, delivered_at FROM thesis_alert_notifications "
+                "WHERE thesis_id = :id"
+            ), {"id": thesis_id})).all())
             alert_actor = await session.scalar(text(
                 "SELECT actor_user_id FROM investment_thesis_alert_events "
                 "WHERE alert_id IN (SELECT id FROM investment_thesis_alerts WHERE thesis_id = :id)"
@@ -118,6 +123,10 @@ async def test_worker_processes_job_and_writes_system_audit_events(monkeypatch):
             ), {"id": thesis_id})
         assert job_status == "COMPLETED"
         assert alert_count == 1
+        assert len(notification_rows) == 1
+        assert notification_rows[0].recipient_user_id == user_id
+        assert notification_rows[0].status == "SENT"
+        assert notification_rows[0].delivered_at is not None
         assert alert_actor is None
         assert thesis_actor is None
     finally:
