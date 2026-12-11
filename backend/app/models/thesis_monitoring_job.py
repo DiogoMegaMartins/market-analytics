@@ -13,7 +13,7 @@ class ThesisMonitoringJob(UUIDPrimaryKeyMixin, Base):
 
     __tablename__ = "thesis_monitoring_jobs"
     __table_args__ = (
-        sa.UniqueConstraint("idempotency_key", name="uq_thesis_monitoring_jobs_idempotency_key"),
+        sa.UniqueConstraint("company_id", "thesis_id", "idempotency_key", name="uq_thesis_monitoring_jobs_thesis_idempotency"),
         sa.CheckConstraint("job_type IN ('THESIS_MONITOR')", name="type"),
         sa.CheckConstraint(
             "status IN ('PENDING','PROCESSING','RETRY','COMPLETED','DEAD')",
