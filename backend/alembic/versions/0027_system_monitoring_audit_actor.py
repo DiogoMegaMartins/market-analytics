@@ -1,11 +1,11 @@
 """Allow system-generated thesis monitoring audit events.
 
-Revision ID: 0027_system_monitoring_audit_actor
+Revision ID: 0027_monitoring_audit_actor
 Revises: 0026_thesis_monitoring_jobs
 """
 from alembic import op
 
-revision = "0027_system_monitoring_audit_actor"
+revision = "0027_monitoring_audit_actor"
 down_revision = "0026_thesis_monitoring_jobs"
 branch_labels = None
 depends_on = None
