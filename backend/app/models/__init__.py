@@ -38,6 +38,7 @@ from app.models.portfolio_valuation import PortfolioValuationSnapshot
 from app.models.thesis import InvestmentThesis, InvestmentThesisEvent, InvestmentThesisVersion
 from app.models.thesis_alert import InvestmentThesisAlert, InvestmentThesisAlertEvent
 from app.models.thesis_evidence import InvestmentThesisEvidenceLink
+from app.models.thesis_monitoring_job import ThesisMonitoringJob
 from app.platform.database.base import Base
 
 __all__ = [
@@ -77,6 +78,7 @@ __all__ = [
     "PortfolioValuationSnapshot",
     "SECProviderCache",
     "SECRawCompanyFacts",
+    "ThesisMonitoringJob",
     "User",
     "ValuationRun",
 ]
