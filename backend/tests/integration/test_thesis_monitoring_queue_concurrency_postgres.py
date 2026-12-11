@@ -2,7 +2,6 @@
 
 These tests run only against the disposable TEST_DATABASE_URL configured by CI.
 """
-import asyncio
 import os
 from uuid import uuid4
 
