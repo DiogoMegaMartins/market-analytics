@@ -29,7 +29,7 @@ async def test_thesis_monitoring_jobs_schema_is_at_head_and_has_required_constra
                 "SELECT conname FROM pg_constraint "
                 "WHERE conrelid = to_regclass('thesis_monitoring_jobs')"
             )))
-        assert revision == "0027_system_monitoring_audit_actor"
+        assert revision == "0027_monitoring_audit_actor"
         assert {
             "company_id", "thesis_id", "version_id", "metric_run_id",
             "idempotency_key", "status", "attempts", "max_attempts",
