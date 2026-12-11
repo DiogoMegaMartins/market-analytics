@@ -41,7 +41,7 @@ async def test_thesis_monitoring_jobs_schema_is_at_head_and_has_required_constra
             "ix_thesis_monitoring_jobs_expired_lease",
         }.issubset(indexes)
         assert {
-            "uq_thesis_monitoring_jobs_idempotency_key",
+            "uq_thesis_monitoring_jobs_thesis_idempotency",
             "ck_thesis_monitoring_jobs_type",
             "ck_thesis_monitoring_jobs_status",
             "ck_thesis_monitoring_jobs_attempts",
