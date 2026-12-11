@@ -1,6 +1,6 @@
 # Sprint 4.4.1 — Automated Thesis Monitoring Foundation
 
-**Status:** IN PROGRESS — durable queue schema landed on the implementation branch; queue operations and worker remain pending.  
+**Status:** IN PROGRESS — durable queue schema and transaction-scoped queue primitives are implemented; worker and PostgreSQL concurrency/recovery validation remain pending.  
 **Tracking:** GitHub issue #75  
 **Scope:** durable execution and in-app alert delivery; no external notification provider is enabled by default.
 
@@ -19,7 +19,7 @@ The repository has no pre-existing task-queue implementation or notification out
 - Model registry and expected schema revision updated.
 - Unit and opt-in PostgreSQL contract tests added.
 
-This is persistence groundwork only. There is no enqueue/claim/retry service, worker process, scheduler, metric-ingestion trigger, or in-app delivery receipt yet. The queue is not active and no background processing is claimed.
+The enqueue/claim/complete/retry primitives are now implemented in `app/services/monitoring/job_queue.py`. Enqueue validates company/thesis/version and metric-run ownership; claiming uses PostgreSQL row locks with SKIP LOCKED; expired leases can be reclaimed; retries use bounded exponential backoff with jitter and sanitized error codes. These functions do not commit transactions. There is still no worker process, scheduler, metric-ingestion trigger, or in-app delivery receipt. The queue is not active and no background processing is claimed.
 
 ## Architecture decisions
 
