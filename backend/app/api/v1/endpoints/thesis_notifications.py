@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.dependencies import require_company_access
 from app.models.thesis_alert import InvestmentThesisAlert
 from app.models.thesis_notifications import ThesisAlertNotification
-from app.models.thesis import InvestmentThesis
 from app.platform.database.session import get_db_session
 
 router = APIRouter(tags=["thesis-notifications"], dependencies=[Depends(require_company_access)])
@@ -50,7 +49,7 @@ async def list_thesis_notifications(
     }
 
 
-@router.post("/thesis/companies/{company_id}/notifications/{notification_id}/read")
+@router.patch("/thesis/companies/{company_id}/notifications/{notification_id}/read")
 async def mark_thesis_notification_read(
     company_id: UUID,
     notification_id: UUID,
