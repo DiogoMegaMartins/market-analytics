@@ -47,12 +47,14 @@ def test_alembic_has_single_increment_4_1_head() -> None:
     assert metadata["0026_thesis_monitoring_jobs"] == "0025_sec_sic_classification"
     assert "0027_monitoring_audit_actor" in metadata
     assert metadata["0027_monitoring_audit_actor"] == "0026_thesis_monitoring_jobs"
+    assert "0028_thesis_alert_notifications" in metadata
+    assert metadata["0028_thesis_alert_notifications"] == "0027_monitoring_audit_actor"
     assert len(metadata) == len(set(metadata))
     assert all(len(revision) <= 32 for revision in metadata)
     assert all(parent is None or parent in metadata for parent in metadata.values())
     parents = {parent for parent in metadata.values() if parent is not None}
     heads = set(metadata) - parents
-    assert heads == {"0027_monitoring_audit_actor"}
+    assert heads == {"0028_thesis_alert_notifications"}
 
 
 def test_thesis_history_triggers_follow_table_creation() -> None:

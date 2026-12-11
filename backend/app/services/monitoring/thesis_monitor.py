@@ -13,6 +13,7 @@ from app.models.financial_data import FinancialMetricResult, FinancialMetricRun
 from app.models.thesis import InvestmentThesis, InvestmentThesisEvent, InvestmentThesisVersion
 from app.models.thesis_alert import InvestmentThesisAlert, InvestmentThesisAlertEvent
 from app.models.thesis_monitoring_job import ThesisMonitoringJob
+from app.services.monitoring.notifications import create_in_app_alert_notifications
 from app.services.thesis.evaluation import evaluate_thesis_assumptions, material_change
 
 MATERIAL_CHANGE_PERCENT = Decimal(20)
@@ -103,6 +104,7 @@ async def process_thesis_monitoring_job(session: AsyncSession, job_id: UUID) -> 
     }
 
     created_ids = []
+    notifications_created = 0
     now = datetime.now(UTC)
     for item in evaluation["assumption_evaluations"]:
         detected = (
@@ -154,6 +156,9 @@ async def process_thesis_monitoring_job(session: AsyncSession, job_id: UUID) -> 
                 created_at=now,
             ))
             created_ids.append(str(alert_id))
+            notifications_created += await create_in_app_alert_notifications(
+                session, company_id=job.company_id, thesis_id=thesis.id, alert_id=alert_id,
+            )
 
     session.add(InvestmentThesisEvent(
         thesis_id=thesis.id, version_id=version.id,
@@ -171,5 +176,6 @@ async def process_thesis_monitoring_job(session: AsyncSession, job_id: UUID) -> 
     return {
         "thesis_id": str(thesis.id), "metric_run_id": str(run.id),
         "fiscal_year": run.fiscal_year, "created_alerts": len(created_ids),
+        "notifications_created": notifications_created,
         "automatic_invalidation": False,
     }
