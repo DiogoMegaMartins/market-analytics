@@ -34,7 +34,7 @@ async def _seed_thesis(engine):
         )
         await connection.execute(
             text("INSERT INTO company_memberships (id, user_id, company_id, role, created_at) "
-                 "VALUES (:id, :user, :company, 'OWNER', now())"),
+                 "VALUES (:id, :user, :company, 'ANALYST', now())"),
             {"id": uuid4(), "user": user_id, "company": company_id},
         )
         await connection.execute(
