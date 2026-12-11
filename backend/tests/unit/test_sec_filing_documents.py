@@ -45,3 +45,31 @@ async def test_download_extracts_and_hashes_document():
     assert result.sha256 == sha256(Response.content).hexdigest()
     assert result.byte_count == len(Response.content)
     assert result.sections[0]["section"] == "BUSINESS"
+
+
+
+def test_aria_hidden_element_does_not_hide_following_filing_text():
+    html = (
+        b"<html><body><p>Visible before</p>"
+        b'<div aria-hidden="true">decorative content</div>'
+        b"<p>Visible after</p></body></html>"
+    )
+    result = extract_plain_text(html)
+    assert "Visible before" in result
+    assert "Visible after" in result
+    assert "decorative content" not in result
+
+
+def test_nested_hidden_elements_and_void_elements_preserve_visible_text():
+    html = (
+        b"<html><body><p>Start</p>"
+        b'<div aria-hidden="true"><span>hidden</span></div>'
+        b'<img aria-hidden="true" src="tracking.gif">'
+        b"<script>secret()</script><p>End</p>"
+        b"</body></html>"
+    )
+    result = extract_plain_text(html)
+    assert "Start" in result
+    assert "End" in result
+    assert "hidden" not in result
+    assert "secret" not in result

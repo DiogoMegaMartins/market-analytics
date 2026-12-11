@@ -17,29 +17,45 @@ MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
 ALLOWED_HOSTS = {"www.sec.gov", "sec.gov"}
 
 
+VOID_ELEMENTS = {
+    "area", "base", "br", "col", "embed", "hr", "img", "input",
+    "link", "meta", "param", "source", "track", "wbr",
+}
+BLOCK_ELEMENTS = {"p", "div", "tr", "td", "th", "br", "h1", "h2", "h3"}
+HIDDEN_ELEMENTS = {"script", "style", "ix:header"}
+
+
 class _TextExtractor(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
         self.hidden = 0
+        self._tag_stack: list[tuple[str, bool]] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attrs_dict = dict(attrs)
-        if tag in {"script", "style", "ix:header"} or attrs_dict.get("aria-hidden") == "true":
+        is_void = tag in VOID_ELEMENTS
+        hidden = tag in HIDDEN_ELEMENTS or (attrs_dict.get("aria-hidden") or "").lower() == "true"
+        if not is_void:
+            self._tag_stack.append((tag, hidden))
+        if hidden and not is_void:
             self.hidden += 1
-        elif tag in {"p", "div", "tr", "td", "th", "br", "h1", "h2", "h3"}:
+        elif self.hidden == 0 and tag in BLOCK_ELEMENTS:
             self.parts.append("\n")
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in {"script", "style", "ix:header"} and self.hidden:
-            self.hidden -= 1
-        elif tag in {"p", "div", "tr", "td", "th", "h1", "h2", "h3"}:
+        for index in range(len(self._tag_stack) - 1, -1, -1):
+            if self._tag_stack[index][0] == tag:
+                removed = self._tag_stack[index:]
+                del self._tag_stack[index:]
+                self.hidden -= sum(1 for _, was_hidden in removed if was_hidden)
+                break
+        if self.hidden == 0 and tag in BLOCK_ELEMENTS:
             self.parts.append("\n")
 
     def handle_data(self, data: str) -> None:
-        if not self.hidden:
+        if self.hidden == 0:
             self.parts.append(data)
-
 
 def extract_plain_text(content: bytes, content_type: str = "text/html") -> str:
     text = content.decode("utf-8", errors="replace")
