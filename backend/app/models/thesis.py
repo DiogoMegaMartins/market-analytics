@@ -56,5 +56,5 @@ class InvestmentThesisEvent(UUIDPrimaryKeyMixin, Base):
     event_type: Mapped[str] = mapped_column(String(40), nullable=False)
     decision: Mapped[str] = mapped_column(String(40), nullable=False)
     payload: Mapped[dict] = mapped_column(JSONB, nullable=False)
-    actor_user_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    actor_user_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

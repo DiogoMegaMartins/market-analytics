@@ -49,3 +49,19 @@ def test_alert_response_exposes_metric_run_provenance_and_review_history_contrac
     assert "FinancialMetricRun" in route.endpoint.__code__.co_names
     assert "metric_run" in route.endpoint.__code__.co_varnames
     assert "history" in route.endpoint.__code__.co_varnames
+
+
+def test_monitoring_job_model_is_tenant_scoped_and_durable():
+    from app.models import Base
+    from app.models.thesis_monitoring_job import ThesisMonitoringJob
+
+    table = Base.metadata.tables["thesis_monitoring_jobs"]
+    assert ThesisMonitoringJob.__tablename__ == "thesis_monitoring_jobs"
+    assert {"company_id", "thesis_id", "version_id", "idempotency_key",
+            "status", "attempts", "max_attempts", "available_at",
+            "locked_by", "lease_expires_at"}.issubset(table.columns.keys())
+    assert any("idempotency_key" in constraint.columns
+               for constraint in table.constraints if hasattr(constraint, "columns"))
+    assert any(index.name == "ix_thesis_monitoring_jobs_queue" for index in table.indexes)
+    assert any(index.name == "ix_thesis_monitoring_jobs_expired_lease"
+               for index in table.indexes)
