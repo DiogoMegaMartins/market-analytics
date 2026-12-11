@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -106,7 +106,7 @@ def _run(year, version, created, *, policy="LATEST_RESTATED", cutoff=None, run_i
         engine_version=version,
         resolution_policy=policy,
         as_known_at=cutoff,
-        created_at=datetime.fromisoformat(created).replace(tzinfo=timezone.utc),
+        created_at=datetime.fromisoformat(created).replace(tzinfo=UTC),
     )
 
 
