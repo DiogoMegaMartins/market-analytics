@@ -46,7 +46,7 @@ def upgrade() -> None:
                   server_default=sa.text("now()")),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False,
                   server_default=sa.text("now()")),
-        sa.UniqueConstraint("idempotency_key", name="uq_thesis_monitoring_jobs_idempotency_key"),
+        sa.UniqueConstraint("company_id", "thesis_id", "idempotency_key", name="uq_thesis_monitoring_jobs_thesis_idempotency"),
         sa.CheckConstraint("job_type IN ('THESIS_MONITOR')",
                            name="ck_thesis_monitoring_jobs_type"),
         sa.CheckConstraint("status IN ('PENDING','PROCESSING','RETRY','COMPLETED','DEAD')",
