@@ -11,6 +11,7 @@ from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.observability import RequestMetricsMiddleware, database_pool_metrics, metrics
 from app.platform.database.session import dispose_database, ping_database, verify_database_schema
+from app.services.monitoring.queue_observability import render_monitoring_queue_metrics
 
 settings = get_settings()
 
@@ -68,7 +69,8 @@ async def prometheus_metrics(
         expected = f"Bearer {configured_token}"
         if authorization is None or not hmac.compare_digest(authorization, expected):
             raise HTTPException(status_code=401, detail="Metrics authentication required")
+    queue_metrics = await render_monitoring_queue_metrics()
     return PlainTextResponse(
-        metrics.render(pool=database_pool_metrics()),
+        metrics.render(pool=database_pool_metrics()) + queue_metrics,
         media_type="text/plain; version=0.0.4; charset=utf-8",
     )

@@ -19,4 +19,14 @@ O worker **não é iniciado pelo processo API**. O cálculo anual de métricas e
 
 Os eventos gerados pelo worker usam `actor_user_id = NULL` para não atribuir falsamente ações automáticas a um utilizador. Eventos iniciados por utilizadores continuam a registar o respetivo ator. Alertas são determinísticos e exigem revisão humana; não há invalidação automática de teses nem canais externos de notificação.
 
+## Queue metrics
+
+O endpoint Prometheus `GET /metrics` inclui agora métricas agregadas da fila, consultadas diretamente no PostgreSQL:
+- `market_analytics_monitoring_queue_jobs{state}`: jobs por estado, com estados fixos `pending`, `processing`, `retry`, `completed` e `dead`.
+- `market_analytics_monitoring_queue_oldest_ready_age_seconds`: idade do job mais antigo pronto para processamento.
+- `market_analytics_monitoring_queue_expired_leases`: jobs em processamento com lease expirado.
+- `market_analytics_monitoring_queue_database_up`: indica se foi possível consultar a fila.
+
+As métricas não incluem IDs de empresas, teses, utilizadores ou jobs. Se a base de dados estiver indisponível, o endpoint continua a devolver as restantes métricas e assinala `database_up = 0` para a fila. A consulta é global e agregada, não altera estados nem reclama jobs.
+
 Para execução local integrada, pode iniciar o serviço Compose opcional com `docker compose --profile monitoring -f docker-compose.app.yml up --build -d`. Sem esse perfil, o worker não arranca. Ainda não existe deployment do worker em produção, delivery receipts ou canais externos de notificação. A fila pode acumular jobs até existir um worker ativo; a API não os processa em background.
