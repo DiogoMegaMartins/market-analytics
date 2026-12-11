@@ -102,7 +102,13 @@ async def enqueue_monitoring_job(
             payload=payload or {},
             max_attempts=max_attempts,
         )
-        .on_conflict_do_nothing(index_elements=[\n            ThesisMonitoringJob.company_id, ThesisMonitoringJob.thesis_id,\n            ThesisMonitoringJob.idempotency_key,\n        ])
+        .on_conflict_do_nothing(
+            index_elements=[
+                ThesisMonitoringJob.company_id,
+                ThesisMonitoringJob.thesis_id,
+                ThesisMonitoringJob.idempotency_key,
+            ]
+        )
         .returning(ThesisMonitoringJob.id)
     )
     return await session.scalar(statement)
