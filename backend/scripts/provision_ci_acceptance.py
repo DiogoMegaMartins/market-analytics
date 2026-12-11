@@ -51,6 +51,7 @@ async def main() -> None:
             credential_file.write_text(
                 f"MA_ACCEPTANCE_EMAIL={email}\n"
                 f"MA_ACCEPTANCE_PASSWORD={password}\n"
+                f"MA_ACCEPTANCE_COMPANY_ID={own_company.id}\n"
                 f"MA_ACCEPTANCE_FOREIGN_COMPANY_ID={foreign_company.id}\n",
                 encoding="utf-8",
             )
