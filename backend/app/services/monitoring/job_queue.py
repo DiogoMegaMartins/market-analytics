@@ -6,6 +6,7 @@ claim before executing the handler and must complete/fail the job in a new trans
 from __future__ import annotations
 
 import random
+import re
 from typing import Any
 from uuid import UUID
 
@@ -13,6 +14,8 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.thesis import InvestmentThesis, InvestmentThesisVersion
+from app.models.financial_data import FinancialMetricRun
 from app.models.thesis_monitoring_job import ThesisMonitoringJob
 
 DEFAULT_MAX_ATTEMPTS = 8
@@ -42,6 +45,28 @@ async def enqueue_monitoring_job(
         raise ValueError("idempotency_key must contain 1..200 characters")
     if max_attempts < 1:
         raise ValueError("max_attempts must be positive")
+
+    thesis_version_exists = await session.scalar(
+        select(InvestmentThesis.id)
+        .join(InvestmentThesisVersion, InvestmentThesisVersion.thesis_id == InvestmentThesis.id)
+        .where(
+            InvestmentThesis.id == thesis_id,
+            InvestmentThesis.company_id == company_id,
+            InvestmentThesisVersion.id == version_id,
+        )
+    )
+    if thesis_version_exists is None:
+        raise ValueError("thesis version does not belong to the supplied company and thesis")
+
+    if metric_run_id is not None:
+        metric_run_exists = await session.scalar(
+            select(FinancialMetricRun.id).where(
+                FinancialMetricRun.id == metric_run_id,
+                FinancialMetricRun.company_id == company_id,
+            )
+        )
+        if metric_run_exists is None:
+            raise ValueError("metric run does not belong to the supplied company")
 
     statement = (
         insert(ThesisMonitoringJob)
@@ -178,6 +203,9 @@ async def fail_monitoring_job(
     terminal = attempts >= max_attempts
     delay = min(retry_base_seconds * (2 ** (attempts - 1)), retry_max_seconds)
     delay = int(delay * random.uniform(0.75, 1.25))
+    safe_error_code = error_code.strip().lower()
+    if not re.fullmatch(r"[a-z0-9_.-]{1,160}", safe_error_code):
+        safe_error_code = "handler_error"
     result = await session.execute(
         update(ThesisMonitoringJob)
         .where(
@@ -191,7 +219,7 @@ async def fail_monitoring_job(
             locked_by=None,
             locked_at=None,
             lease_expires_at=None,
-            last_error=error_code.strip()[:160] or "unspecified_error",
+            last_error=safe_error_code or "unspecified_error",
             updated_at=func.now(),
         )
     )
