@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-import app.services.monitoring.worker as worker
+from app.services.monitoring import worker
 from app.services.monitoring.job_queue import enqueue_monitoring_job
 
 DATABASE_URL = os.getenv("TEST_DATABASE_URL")
