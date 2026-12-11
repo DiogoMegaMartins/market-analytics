@@ -6,7 +6,6 @@ claim before executing the handler and must complete/fail the job in a new trans
 from __future__ import annotations
 
 import random
-from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -100,7 +99,7 @@ async def claim_next_monitoring_job(
 
     eligible = or_(
         and_(
-            ThesisMonitoringJob.status.in_([ "PENDING", "RETRY" ]),
+            ThesisMonitoringJob.status.in_(["PENDING", "RETRY"]),
             ThesisMonitoringJob.available_at <= now,
             ThesisMonitoringJob.attempts < ThesisMonitoringJob.max_attempts,
         ),
@@ -123,8 +122,8 @@ async def claim_next_monitoring_job(
     job.status = "PROCESSING"
     job.attempts += 1
     job.locked_by = worker_id
-    job.locked_at = datetime.now().astimezone()
-    job.lease_expires_at = func.now() + func.make_interval(0, 0, 0, 0, 0, lease_seconds)
+    job.locked_at = now
+    job.lease_expires_at = func.now() + func.make_interval(0, 0, 0, 0, 0, 0, lease_seconds)
     job.updated_at = now
     await session.flush()
     return job
@@ -188,7 +187,7 @@ async def fail_monitoring_job(
         )
         .values(
             status="DEAD" if terminal else "RETRY",
-            available_at=func.now() + func.make_interval(0, 0, 0, 0, 0, delay),
+            available_at=func.now() + func.make_interval(0, 0, 0, 0, 0, 0, delay),
             locked_by=None,
             locked_at=None,
             lease_expires_at=None,
