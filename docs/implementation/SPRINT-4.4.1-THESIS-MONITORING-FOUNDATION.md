@@ -33,7 +33,7 @@ Run the reconciliation command periodically from an external scheduler, once per
 python -m app.services.monitoring.reconcile --company-id <COMPANY_UUID> --limit 100
 ```
 
-An optional `--metric-run-id` pins the operation to a specific run. The command does not enumerate companies; the scheduler must supply the tenant ID. It commits one bounded company batch per invocation.
+An optional `--metric-run-id` pins the operation to a specific run. The command does not enumerate companies; the scheduler must supply the tenant ID. Each invocation commits one bounded company batch. When `next_after_thesis_id` is returned, pass it as `--after-thesis-id` on the next invocation and continue until the cursor is null.
 
 For local Compose integration:
 
