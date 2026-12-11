@@ -14,8 +14,8 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.thesis import InvestmentThesis, InvestmentThesisVersion
 from app.models.financial_data import FinancialMetricRun
+from app.models.thesis import InvestmentThesis, InvestmentThesisVersion
 from app.models.thesis_monitoring_job import ThesisMonitoringJob
 
 DEFAULT_MAX_ATTEMPTS = 8
@@ -180,6 +180,12 @@ async def complete_monitoring_job(
     return bool(result.rowcount)
 
 
+def sanitize_monitoring_error_code(error_code: str) -> str:
+    """Keep only short, low-risk machine-readable error identifiers."""
+    candidate = error_code.strip().lower()
+    return candidate if re.fullmatch(r"[a-z0-9_.-]{1,160}", candidate) else "handler_error"
+
+
 async def fail_monitoring_job(
     session: AsyncSession,
     *,
@@ -203,9 +209,7 @@ async def fail_monitoring_job(
     terminal = attempts >= max_attempts
     delay = min(retry_base_seconds * (2 ** (attempts - 1)), retry_max_seconds)
     delay = int(delay * random.uniform(0.75, 1.25))
-    safe_error_code = error_code.strip().lower()
-    if not re.fullmatch(r"[a-z0-9_.-]{1,160}", safe_error_code):
-        safe_error_code = "handler_error"
+    safe_error_code = sanitize_monitoring_error_code(error_code)
     result = await session.execute(
         update(ThesisMonitoringJob)
         .where(
