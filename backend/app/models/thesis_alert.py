@@ -38,6 +38,6 @@ class InvestmentThesisAlertEvent(UUIDPrimaryKeyMixin, Base):
     alert_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("investment_thesis_alerts.id", ondelete="RESTRICT"), nullable=False)
     from_status: Mapped[str | None] = mapped_column(String(20))
     to_status: Mapped[str] = mapped_column(String(20), nullable=False)
-    actor_user_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    actor_user_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"))
     comment: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
