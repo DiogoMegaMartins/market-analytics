@@ -81,3 +81,5 @@ def test_thesis_notification_model_and_inbox_routes_are_registered():
     paths = {route.path for route in router.routes}
     assert "/thesis/companies/{company_id}/notifications" in paths
     assert "/thesis/companies/{company_id}/notifications/{notification_id}/read" in paths
+    read_route = next(route for route in router.routes if route.path.endswith("/{notification_id}/read"))
+    assert read_route.methods == {"PATCH"}
