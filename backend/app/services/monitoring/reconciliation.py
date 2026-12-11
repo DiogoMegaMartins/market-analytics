@@ -36,8 +36,8 @@ async def reconcile_company_monitoring_jobs(
         run_stmt = run_stmt.where(FinancialMetricRun.id == metric_run_id)
     run = await session.scalar(
         run_stmt.order_by(
-            FinancialMetricRun.fiscal_year.desc(),
             FinancialMetricRun.created_at.desc(),
+            FinancialMetricRun.fiscal_year.desc(),
             FinancialMetricRun.id.desc(),
         ).limit(1)
     )
