@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from itertools import pairwise
 from typing import Protocol
@@ -105,6 +105,8 @@ def calculate_ttm(observations: Iterable[QuarterlyObservation]) -> TTMResult:
         gap = (current.end_date - previous.end_date).days
         if not 70 <= gap <= 110:
             raise ValueError("TTM observations must be consecutive quarterly periods")
+        if current.start_date != previous.end_date + timedelta(days=1):
+            raise ValueError("TTM quarterly periods must be contiguous without gaps or overlaps")
     for row in rows:
         duration = (row.end_date - row.start_date).days + 1
         if not 60 <= duration <= 120:

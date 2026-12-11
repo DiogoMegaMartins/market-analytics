@@ -60,6 +60,29 @@ def test_ttm_sums_four_consecutive_standalone_quarters():
     assert result.period_end == date(2024, 6, 30)
 
 
+
+def test_ttm_rejects_gap_between_quarterly_periods():
+    rows = [
+        _quarter("2023-07-01", "2023-09-30", "20"),
+        _quarter("2023-10-15", "2023-12-31", "25"),
+        _quarter("2024-01-01", "2024-03-31", "30"),
+        _quarter("2024-04-01", "2024-06-30", "35"),
+    ]
+    with pytest.raises(ValueError, match="contiguous"):
+        calculate_ttm(rows)
+
+
+def test_ttm_rejects_overlapping_quarterly_periods():
+    rows = [
+        _quarter("2023-07-01", "2023-09-30", "20"),
+        _quarter("2023-09-30", "2023-12-31", "25"),
+        _quarter("2024-01-01", "2024-03-31", "30"),
+        _quarter("2024-04-01", "2024-06-30", "35"),
+    ]
+    with pytest.raises(ValueError, match="contiguous"):
+        calculate_ttm(rows)
+
+
 def test_ttm_rejects_ytd_periods():
     rows = [
         _quarter("2023-01-01", "2023-03-31", "10"),
