@@ -191,40 +191,41 @@ async def fail_monitoring_job(
     *,
     job_id: UUID,
     worker_id: str,
-    attempts: int,
-    max_attempts: int,
     error_code: str,
     retry_base_seconds: int = DEFAULT_RETRY_BASE_SECONDS,
     retry_max_seconds: int = DEFAULT_RETRY_MAX_SECONDS,
 ) -> bool:
     """Retry with bounded exponential backoff and jitter, or dead-letter the job.
 
-    Pass a short, sanitized error code, not exception text or user data.
+    Attempts and limits are read under a row lock; callers cannot accidentally
+    dead-letter a job by passing stale counters. Persist only a sanitized code.
     """
     if retry_base_seconds < 0 or retry_max_seconds < retry_base_seconds:
         raise ValueError("retry bounds are invalid")
-    if attempts < 1 or max_attempts < 1:
-        raise ValueError("attempt counts must be positive")
 
-    terminal = attempts >= max_attempts
-    delay = min(retry_base_seconds * (2 ** (attempts - 1)), retry_max_seconds)
-    delay = int(delay * random.uniform(0.75, 1.25))
-    safe_error_code = sanitize_monitoring_error_code(error_code)
-    result = await session.execute(
-        update(ThesisMonitoringJob)
+    job = await session.scalar(
+        select(ThesisMonitoringJob)
         .where(
             ThesisMonitoringJob.id == job_id,
             ThesisMonitoringJob.status == "PROCESSING",
             ThesisMonitoringJob.locked_by == worker_id,
         )
-        .values(
-            status="DEAD" if terminal else "RETRY",
-            available_at=func.now() + func.make_interval(0, 0, 0, 0, 0, 0, delay),
-            locked_by=None,
-            locked_at=None,
-            lease_expires_at=None,
-            last_error=safe_error_code or "unspecified_error",
-            updated_at=func.now(),
-        )
+        .with_for_update()
     )
-    return bool(result.rowcount)
+    if job is None:
+        return False
+
+    attempts = job.attempts
+    terminal = attempts >= job.max_attempts
+    delay = min(retry_base_seconds * (2 ** min(attempts - 1, 30)), retry_max_seconds)
+    delay = int(delay * random.uniform(0.75, 1.25))
+    safe_error_code = sanitize_monitoring_error_code(error_code)
+    job.status = "DEAD" if terminal else "RETRY"
+    job.available_at = func.now() + func.make_interval(0, 0, 0, 0, 0, 0, delay)
+    job.locked_by = None
+    job.locked_at = None
+    job.lease_expires_at = None
+    job.last_error = safe_error_code
+    job.updated_at = func.now()
+    await session.flush()
+    return True
