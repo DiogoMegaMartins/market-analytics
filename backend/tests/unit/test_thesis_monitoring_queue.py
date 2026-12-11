@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 
 from app.services.monitoring.job_queue import (
@@ -10,8 +12,6 @@ from app.services.monitoring.job_queue import (
 
 def test_monitoring_queue_rejects_invalid_idempotency_key_before_database_access():
     with pytest.raises(ValueError, match="idempotency_key"):
-        import asyncio
-
         asyncio.run(
             enqueue_monitoring_job(
                 None,
@@ -24,8 +24,6 @@ def test_monitoring_queue_rejects_invalid_idempotency_key_before_database_access
 
 
 def test_monitoring_queue_rejects_invalid_worker_and_lease():
-    import asyncio
-
     with pytest.raises(ValueError, match="worker_id"):
         asyncio.run(claim_next_monitoring_job(None, worker_id=""))
     with pytest.raises(ValueError, match="lease_seconds"):
