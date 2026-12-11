@@ -18,6 +18,7 @@ def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Reconcile thesis monitoring jobs for one company.")
     parser.add_argument("--company-id", required=True, type=UUID)
     parser.add_argument("--metric-run-id", type=UUID, default=None)
+    parser.add_argument("--after-thesis-id", type=UUID, default=None)
     parser.add_argument("--limit", type=int, default=100)
     return parser.parse_args()
 
@@ -31,6 +32,7 @@ async def _main() -> None:
                 session,
                 company_id=args.company_id,
                 metric_run_id=args.metric_run_id,
+                after_thesis_id=args.after_thesis_id,
                 limit=args.limit,
             )
         print(json.dumps(result, sort_keys=True))
