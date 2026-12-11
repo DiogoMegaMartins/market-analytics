@@ -16,14 +16,15 @@ async def reconcile_company_monitoring_jobs(
     *,
     company_id: UUID,
     metric_run_id: UUID | None = None,
+    after_thesis_id: UUID | None = None,
     limit: int = 100,
 ) -> dict:
-    """Ensure the latest metric run has one queue item per active current thesis.
+    """Ensure the selected metric run has one queue item per active current thesis.
 
     The caller owns the transaction and must schedule this per company. The
-    bounded query deliberately avoids a cross-tenant scan. Its idempotency key
-    is identical to the normal metrics producer, so the sweep repairs missing
-    enqueues without duplicating already queued or completed work.
+    bounded keyset query avoids cross-tenant scans and supports pagination for
+    companies with more theses than one batch. Its idempotency key is identical
+    to the normal metrics producer, so retries do not duplicate queue work.
     """
     if limit < 1 or limit > 500:
         raise ValueError("limit must be between 1 and 500")
@@ -48,9 +49,10 @@ async def reconcile_company_monitoring_jobs(
             "metric_run_id": None,
             "theses_scanned": 0,
             "jobs_enqueued": 0,
+            "next_after_thesis_id": None,
         }
 
-    active_theses = await session.execute(
+    thesis_stmt = (
         select(InvestmentThesis.id, InvestmentThesisVersion.id)
         .join(
             InvestmentThesisVersion,
@@ -62,8 +64,11 @@ async def reconcile_company_monitoring_jobs(
             InvestmentThesisVersion.version_number
             == InvestmentThesis.current_version_number,
         )
-        .order_by(InvestmentThesis.id)
-        .limit(limit)
+    )
+    if after_thesis_id is not None:
+        thesis_stmt = thesis_stmt.where(InvestmentThesis.id > after_thesis_id)
+    active_theses = await session.execute(
+        thesis_stmt.order_by(InvestmentThesis.id).limit(limit)
     )
     rows = active_theses.all()
     enqueued = 0
@@ -79,9 +84,11 @@ async def reconcile_company_monitoring_jobs(
         if job_id is not None:
             enqueued += 1
 
+    next_cursor = str(rows[-1][0]) if len(rows) == limit else None
     return {
         "company_id": str(company_id),
         "metric_run_id": str(run.id),
         "theses_scanned": len(rows),
         "jobs_enqueued": enqueued,
+        "next_after_thesis_id": next_cursor,
     }
