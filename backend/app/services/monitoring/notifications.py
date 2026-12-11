@@ -15,7 +15,7 @@ from app.models.thesis_notifications import ThesisAlertNotification
 async def create_in_app_alert_notifications(
     session: AsyncSession, *, company_id: UUID, thesis_id: UUID, alert_id: UUID,
 ) -> int:
-    """Persist one in-app receipt per active analyst/admin, idempotently.
+    """Persist one in-app receipt for the thesis owner and active company admins, idempotently.
 
     Call in the same transaction that inserts the source alert. In-app delivery
     is the durable inbox row itself; SENT means the row is queryable by its
