@@ -144,6 +144,11 @@ async def test_in_app_receipts_are_idempotent_and_company_role_scoped() -> None:
                     receipt.status == "SENT" and receipt.delivered_at is not None
                     for receipt in receipts
                 )
+                with pytest.raises(ValueError, match="does not belong"):
+                    await create_in_app_alert_notifications(
+                        session, company_id=other_company.id, thesis_id=thesis.id,
+                        alert_id=alert.id,
+                    )
             finally:
                 await session.close()
                 await transaction.rollback()
