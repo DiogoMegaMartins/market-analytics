@@ -37,8 +37,6 @@ def test_monitoring_queue_rejects_invalid_retry_configuration():
                 None,
                 job_id=None,
                 worker_id="worker-1",
-                attempts=1,
-                max_attempts=3,
                 error_code="transient",
                 retry_base_seconds=10,
                 retry_max_seconds=5,
