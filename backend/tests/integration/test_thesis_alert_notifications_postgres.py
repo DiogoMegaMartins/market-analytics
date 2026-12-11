@@ -115,7 +115,7 @@ async def test_in_app_receipts_are_idempotent_and_company_role_scoped() -> None:
                     created_at=now,
                 )
                 run = FinancialMetricRun(
-                    company_id=company.id, fiscal_year=2025, resolution_policy="LATEST",
+                    company_id=company.id, fiscal_year=2025, resolution_policy="LATEST_AVAILABLE",
                     engine_version="test", status="COMPLETED", created_at=now,
                 )
                 session.add_all([version, run])
