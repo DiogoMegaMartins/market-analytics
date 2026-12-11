@@ -112,9 +112,9 @@ test("portfolio workspace searches and selects an authorized company and asset",
   await expect(page.getByLabel("Resultados (1)")).toBeVisible();
   await page.getByLabel("Resultados (1)").selectOption("11111111-1111-4111-8111-111111111111");
   await expect(page.getByText("Example Holdings Inc.", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Ativo")).toBeVisible();
-  await page.getByLabel("Ativo").selectOption("22222222-2222-4222-8222-222222222222");
-  await expect(page.getByLabel("Ativo")).toHaveValue("22222222-2222-4222-8222-222222222222");
+  await expect(page.getByRole("region", { name: "Seleção de empresa e ativo" }).getByRole("combobox").nth(1)).toBeVisible();
+  await page.getByRole("region", { name: "Seleção de empresa e ativo" }).getByRole("combobox").nth(1).selectOption("22222222-2222-4222-8222-222222222222");
+  await expect(page.getByRole("region", { name: "Seleção de empresa e ativo" }).getByRole("combobox").nth(1)).toHaveValue("22222222-2222-4222-8222-222222222222");
 });
 
 test("valuation workspace searches and selects a company without manual UUID entry", async ({ page }) => {
