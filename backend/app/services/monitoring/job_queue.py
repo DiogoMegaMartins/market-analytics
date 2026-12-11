@@ -167,6 +167,7 @@ async def complete_monitoring_job(
             ThesisMonitoringJob.id == job_id,
             ThesisMonitoringJob.status == "PROCESSING",
             ThesisMonitoringJob.locked_by == worker_id,
+            ThesisMonitoringJob.lease_expires_at > func.now(),
         )
         .values(
             status="COMPLETED",
@@ -209,6 +210,7 @@ async def fail_monitoring_job(
             ThesisMonitoringJob.id == job_id,
             ThesisMonitoringJob.status == "PROCESSING",
             ThesisMonitoringJob.locked_by == worker_id,
+            ThesisMonitoringJob.lease_expires_at > func.now(),
         )
         .with_for_update()
     )
