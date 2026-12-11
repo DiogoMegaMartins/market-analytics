@@ -23,7 +23,7 @@ async def list_thesis_notifications(
     session: AsyncSession = Depends(get_db_session),
 ) -> dict:
     user_id = request.state.authenticated_user.id
-    rows = (await session.execute(
+    statement = (
         select(ThesisAlertNotification, InvestmentThesisAlert)
         .join(InvestmentThesisAlert, InvestmentThesisAlert.id == ThesisAlertNotification.alert_id)
         .join(
@@ -39,7 +39,10 @@ async def list_thesis_notifications(
         )
         .order_by(ThesisAlertNotification.created_at.desc())
         .limit(limit)
-    )).all()
+    )
+    if request.state.company_role != "ADMIN":
+        statement = statement.where(InvestmentThesis.owner_user_id == user_id)
+    rows = (await session.execute(statement)).all()
     return {
         "company_id": str(company_id),
         "notifications": [{
@@ -63,12 +66,22 @@ async def mark_thesis_notification_read(
     request: Request,
     session: AsyncSession = Depends(get_db_session),
 ) -> dict:
-    receipt = await session.scalar(select(ThesisAlertNotification).where(
-        ThesisAlertNotification.id == notification_id,
-        ThesisAlertNotification.company_id == company_id,
-        ThesisAlertNotification.recipient_user_id == request.state.authenticated_user.id,
-        ThesisAlertNotification.status == "SENT",
-    ))
+    statement = (
+        select(ThesisAlertNotification)
+        .join(InvestmentThesis, InvestmentThesis.id == ThesisAlertNotification.thesis_id)
+        .where(
+            ThesisAlertNotification.id == notification_id,
+            ThesisAlertNotification.company_id == company_id,
+            ThesisAlertNotification.recipient_user_id == request.state.authenticated_user.id,
+            ThesisAlertNotification.status == "SENT",
+            InvestmentThesis.company_id == company_id,
+        )
+    )
+    if request.state.company_role != "ADMIN":
+        statement = statement.where(
+            InvestmentThesis.owner_user_id == request.state.authenticated_user.id
+        )
+    receipt = await session.scalar(statement)
     if receipt is None:
         raise HTTPException(status_code=404, detail="Notification not found")
     if receipt.read_at is None:
