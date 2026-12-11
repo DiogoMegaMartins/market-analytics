@@ -65,3 +65,19 @@ def test_monitoring_job_model_is_tenant_scoped_and_durable():
     assert any(index.name == "ix_thesis_monitoring_jobs_queue" for index in table.indexes)
     assert any(index.name == "ix_thesis_monitoring_jobs_expired_lease"
                for index in table.indexes)
+
+
+
+def test_thesis_notification_model_and_inbox_routes_are_registered():
+    from app.api.v1.endpoints.thesis_notifications import router
+    from app.models import Base
+    from app.models.thesis_notifications import ThesisAlertNotification
+
+    table = Base.metadata.tables["thesis_alert_notifications"]
+    assert ThesisAlertNotification.__tablename__ == "thesis_alert_notifications"
+    assert {"company_id", "thesis_id", "alert_id", "recipient_user_id",
+            "status", "delivered_at", "read_at"}.issubset(table.columns.keys())
+    assert any(index.name == "ix_thesis_alert_notifications_inbox" for index in table.indexes)
+    paths = {route.path for route in router.routes}
+    assert "/thesis/companies/{company_id}/notifications" in paths
+    assert "/thesis/companies/{company_id}/notifications/{notification_id}/read" in paths
