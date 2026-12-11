@@ -1,11 +1,9 @@
 """PostgreSQL schema contract for per-recipient thesis alert notifications."""
 import os
-
-import pytest
-from sqlalchemy import text
 from datetime import UTC, datetime
 from uuid import uuid4
 
+import pytest
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
@@ -84,14 +82,26 @@ async def test_in_app_receipts_are_idempotent_and_company_role_scoped() -> None:
                     email=f"inactive-{uuid4()}@example.test", password_hash="unused",
                     display_name="Inactive analyst", is_active=False, created_at=now,
                 )
-                session.add_all([company, other_company, analyst, admin, reviewer, other_analyst, inactive])
+                session.add_all([
+                    company, other_company, analyst, admin, reviewer, other_analyst, inactive,
+                ])
                 await session.flush()
                 session.add_all([
-                    CompanyMembership(user_id=analyst.id, company_id=company.id, role="ANALYST", created_at=now),
-                    CompanyMembership(user_id=admin.id, company_id=company.id, role="ADMIN", created_at=now),
-                    CompanyMembership(user_id=reviewer.id, company_id=company.id, role="REVIEWER", created_at=now),
-                    CompanyMembership(user_id=inactive.id, company_id=company.id, role="ANALYST", created_at=now),
-                    CompanyMembership(user_id=other_analyst.id, company_id=other_company.id, role="ANALYST", created_at=now),
+                    CompanyMembership(
+                        user_id=analyst.id, company_id=company.id, role="ANALYST", created_at=now,
+                    ),
+                    CompanyMembership(
+                        user_id=admin.id, company_id=company.id, role="ADMIN", created_at=now,
+                    ),
+                    CompanyMembership(
+                        user_id=reviewer.id, company_id=company.id, role="REVIEWER", created_at=now,
+                    ),
+                    CompanyMembership(
+                        user_id=inactive.id, company_id=company.id, role="ANALYST", created_at=now,
+                    ),
+                    CompanyMembership(
+                        user_id=other_analyst.id, company_id=other_company.id, role="ANALYST", created_at=now,
+                    ),
                 ])
                 thesis = InvestmentThesis(
                     company_id=company.id, owner_user_id=analyst.id, title="Test thesis",
@@ -130,7 +140,10 @@ async def test_in_app_receipts_are_idempotent_and_company_role_scoped() -> None:
                 assert first == 2
                 assert second == 0
                 assert {receipt.recipient_user_id for receipt in receipts} == {analyst.id, admin.id}
-                assert all(receipt.status == "SENT" and receipt.delivered_at is not None for receipt in receipts)
+                assert all(
+                    receipt.status == "SENT" and receipt.delivered_at is not None
+                    for receipt in receipts
+                )
             finally:
                 await session.close()
                 await transaction.rollback()
