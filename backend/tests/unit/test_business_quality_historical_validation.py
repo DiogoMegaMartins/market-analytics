@@ -45,3 +45,18 @@ def test_methodology_mismatch_prevents_rank_correlation():
     report = validate_historical_assessments(rows)
     assert report.rank_consistency[0].status == "METHODOLOGY_MISMATCH"
     assert report.rank_consistency[0].spearman_rho is None
+
+
+
+def test_methodology_mismatch_is_detected_per_company_not_by_version_set():
+    rows = [
+        row("A", "2024-12-31", 90, version="v1"),
+        row("B", "2024-12-31", 70, version="v2"),
+        row("C", "2024-12-31", 50, version="v1"),
+        row("A", "2025-12-31", 80, version="v2"),
+        row("B", "2025-12-31", 75, version="v1"),
+        row("C", "2025-12-31", 55, version="v1"),
+    ]
+    report = validate_historical_assessments(rows)
+    assert report.rank_consistency[0].status == "METHODOLOGY_MISMATCH"
+    assert report.rank_consistency[0].spearman_rho is None

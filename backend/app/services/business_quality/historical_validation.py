@@ -158,8 +158,14 @@ def validate_historical_assessments(
             common = sorted(set(period_scores[earlier]) & set(period_scores[later]))
             left = {k: period_scores[earlier][k] for k in common}
             right = {k: period_scores[later][k] for k in common}
-            versions_left = {r.methodology_version for r in by_period[earlier] if r.company_key in common}
-            versions_right = {r.methodology_version for r in by_period[later] if r.company_key in common}
+            versions_left = {
+                r.company_key: r.methodology_version
+                for r in by_period[earlier] if r.company_key in common
+            }
+            versions_right = {
+                r.company_key: r.methodology_version
+                for r in by_period[later] if r.company_key in common
+            }
             if versions_left != versions_right:
                 rho, status = None, "METHODOLOGY_MISMATCH"
             else:
