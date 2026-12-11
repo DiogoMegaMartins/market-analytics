@@ -48,3 +48,28 @@ def test_monitoring_error_codes_are_bounded_and_do_not_persist_exception_text():
     assert sanitize_monitoring_error_code("DB_TIMEOUT") == "db_timeout"
     assert sanitize_monitoring_error_code("password=secret-value") == "handler_error"
     assert sanitize_monitoring_error_code("x" * 500) == "handler_error"
+
+
+def test_monitoring_queue_rejects_non_object_and_oversized_payloads():
+    with pytest.raises(ValueError, match="JSON object"):
+        asyncio.run(
+            enqueue_monitoring_job(
+                None,
+                company_id=None,
+                thesis_id=None,
+                version_id=None,
+                idempotency_key="valid-key",
+                payload=["not", "an", "object"],
+            )
+        )
+    with pytest.raises(ValueError, match="16 KiB"):
+        asyncio.run(
+            enqueue_monitoring_job(
+                None,
+                company_id=None,
+                thesis_id=None,
+                version_id=None,
+                idempotency_key="valid-key",
+                payload={"reference": "x" * (16 * 1024)},
+            )
+        )
