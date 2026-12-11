@@ -14,6 +14,8 @@ from app.models.financial_data import (
     FinancialQualityFinding,
     NormalizedFinancialFact,
 )
+from app.models.thesis import InvestmentThesis, InvestmentThesisVersion
+from app.services.monitoring.job_queue import enqueue_monitoring_job
 from app.services.metrics.calculator import (
     METRICS_VERSION,
     calculate_annual_metrics,
@@ -121,11 +123,42 @@ class FinancialMetricsService:
                 created_at=datetime.now(UTC),
             ))
         await session.flush()
+
+        # Queue monitoring against each active thesis's immutable current version.
+        # Jobs share the metric-run transaction so a committed run cannot be
+        # visible without its corresponding monitoring work.
+        active_theses = await session.execute(
+            select(InvestmentThesis.id, InvestmentThesisVersion.id)
+            .join(
+                InvestmentThesisVersion,
+                InvestmentThesisVersion.thesis_id == InvestmentThesis.id,
+            )
+            .where(
+                InvestmentThesis.company_id == company_id,
+                InvestmentThesis.status == "ACTIVE",
+                InvestmentThesisVersion.version_number
+                == InvestmentThesis.current_version_number,
+            )
+        )
+        monitoring_jobs_enqueued = 0
+        for thesis_id, version_id in active_theses.all():
+            job_id = await enqueue_monitoring_job(
+                session,
+                company_id=company_id,
+                thesis_id=thesis_id,
+                version_id=version_id,
+                metric_run_id=run.id,
+                idempotency_key=f"metric-run:{run.id}:version:{version_id}",
+            )
+            if job_id is not None:
+                monitoring_jobs_enqueued += 1
+
         return {
             "run_id": str(run.id), "company_id": str(company_id),
             "fiscal_year": fiscal_year, "resolution_policy": policy.value,
             "as_known_at": as_known_at.isoformat() if as_known_at else None,
             "engine_version": METRICS_VERSION, "status": run.status,
+            "monitoring_jobs_enqueued": monitoring_jobs_enqueued,
             "findings": [f.__dict__ for f in findings],
             "metrics": [
                 {"metric_id": value.metric_id,
