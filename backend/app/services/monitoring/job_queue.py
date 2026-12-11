@@ -5,6 +5,7 @@ claim before executing the handler and must complete/fail the job in a new trans
 """
 from __future__ import annotations
 
+import json
 import random
 import re
 from typing import Any
@@ -46,6 +47,14 @@ async def enqueue_monitoring_job(
         raise ValueError("idempotency_key must contain 1..200 characters")
     if max_attempts < 1:
         raise ValueError("max_attempts must be positive")
+    if payload is not None and not isinstance(payload, dict):
+        raise ValueError("payload must be a JSON object")
+    try:
+        payload_size = len(json.dumps(payload or {}, separators=(",", ":")).encode("utf-8"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("payload must contain JSON-serializable values") from exc
+    if payload_size > 16 * 1024:
+        raise ValueError("payload must not exceed 16 KiB")
 
     thesis_version_exists = await session.scalar(
         select(InvestmentThesis.id)
