@@ -1,6 +1,6 @@
 # Sprint 4.4.1 — Automated Thesis Monitoring Foundation
 
-**Status:** DESIGN BASELINE — implementation must follow the staged rollout below.  
+**Status:** IN PROGRESS — durable queue schema landed on the implementation branch; queue operations and worker remain pending.  
 **Tracking:** GitHub issue #75  
 **Scope:** durable execution and in-app alert delivery; no external notification provider is enabled by default.
 
@@ -8,7 +8,18 @@
 
 Sprint 4.4.0 provides deterministic, explicitly triggered thesis monitoring. It persists alerts and append-only status events, but it does not provide a scheduler, background worker, automatic execution after metric ingestion, delivery retries, or delivery observability. The existing monitor endpoint remains the source of truth for alert detection.
 
-The repository currently has no dedicated task-queue implementation or notification outbox. Redis is present as a configured service URL, but configuration alone is not evidence of a running worker or delivery guarantee. This increment must not introduce an implicit dependency on Redis or claim at-least-once delivery until durable queue semantics are implemented and tested.
+The repository has no pre-existing task-queue implementation or notification outbox. Redis is present as a configured service URL, but configuration alone is not evidence of a running worker or delivery guarantee. The first implementation slice adds a PostgreSQL-backed job table and SQLAlchemy model; it does not yet claim automatic processing or at-least-once delivery.
+
+## Implemented in this slice
+
+- Alembic revision `0026_thesis_monitoring_jobs`, chained after `0025_sec_sic_classification`.
+- Tenant-scoped job records with company, thesis and immutable thesis-version references.
+- Unique idempotency key, bounded attempt counters, scheduled availability, worker lease metadata, terminal state, and error field.
+- Queue, tenant/thesis, and expired-lease indexes.
+- Model registry and expected schema revision updated.
+- Unit and opt-in PostgreSQL contract tests added.
+
+This is persistence groundwork only. There is no enqueue/claim/retry service, worker process, scheduler, metric-ingestion trigger, or in-app delivery receipt yet. The queue is not active and no background processing is claimed.
 
 ## Architecture decisions
 
@@ -20,7 +31,7 @@ The repository currently has no dedicated task-queue implementation or notificat
 - Do not create alerts from missing, incompatible, non-finite, or uncalculated metric results.
 
 ### 2. Persist work before acknowledging it
-Introduce a database-backed work/outbox record in a later implementation slice. The record should include stable task identity and type; tenant/company and optional thesis identifiers; identifier-only bounded payload; state, attempt count, next-attempt timestamp, lease/claim metadata; timestamps; and a bounded error classification.
+The new `thesis_monitoring_jobs` table is the durable work record. It stores a stable idempotency key, task type, company/thesis/version references, optional metric-run and requesting-user references, bounded JSON payload, state, attempt limits, availability timestamp, lease/claim metadata, timestamps, and last error.
 
 Enqueueing must commit in the same transaction as the event that requires follow-up wherever that event is owned by this application. If a safe shared transaction is not possible, document the weaker guarantee rather than silently dropping work.
 
@@ -47,12 +58,11 @@ Expose bounded-cardinality counters and gauges for queued, running, completed, r
 
 Do not use thesis IDs, company IDs, user IDs, or alert IDs as metric labels. Add structured logs with correlation/task IDs and redacted error classifications.
 
-## Delivery sequence
-1. Schema and contracts: database migration, SQLAlchemy model, constraints/indexes, task state machine, and migration upgrade/downgrade tests.
-2. Queue service: transactional enqueue, atomic claim, lease expiry/reclaim, retry/backoff, and idempotent completion.
-3. Monitoring handler: invoke the existing monitoring domain service from a task; enforce company scope and committed metric-run provenance.
-4. Triggers: enqueue after successful metric persistence and add a bounded periodic sweep; keep the worker disabled by default.
-5. In-app delivery and operations: alert receipts if required, operational metrics, structured logs, runbook, and recovery procedure.
+## Remaining delivery sequence
+1. Queue service: transactional enqueue, atomic claim, lease expiry/reclaim, retry/backoff, and idempotent completion.
+2. Monitoring handler: invoke the existing monitoring domain service from a task; enforce company scope and committed metric-run provenance.
+3. Triggers: enqueue after successful metric persistence and add a bounded periodic sweep; keep the worker disabled by default.
+4. In-app delivery and operations: alert receipts if required, operational metrics, structured logs, runbook, and recovery procedure.
 
 Each slice must have PostgreSQL integration tests for concurrency, duplicate enqueue, process-crash recovery, lease expiry, retry exhaustion, and tenant isolation. The test suite must use disposable databases only.
 
