@@ -1,4 +1,5 @@
 """End-to-end PostgreSQL test for the standalone thesis monitoring worker."""
+import json
 import os
 from uuid import uuid4
 
@@ -48,12 +49,14 @@ async def test_worker_processes_job_and_writes_system_audit_events(monkeypatch):
                 text("INSERT INTO investment_thesis_versions "
                      "(id, thesis_id, version_number, summary, rationale, assumptions, risks, "
                      "evidence_references, author_user_id, created_at) "
-                     "VALUES (:id, :thesis, 1, 'Summary', 'Rationale', "
-                     "'[{\\"assumption_id\\":\\"growth\\",\\"description\\":\\"Revenue grows\","
-                     "\\"metric_id\\":\\"revenue_growth\\",\\"condition\\":\\"ABOVE\\","
-                     "\\"threshold\\":100,\\"unit\\":\\"USD\\"}]'::jsonb, "
+                     "VALUES (:id, :thesis, 1, 'Summary', 'Rationale', CAST(:assumptions AS jsonb), "
                      "'[]'::jsonb, '[]'::jsonb, :user, now())"),
-                {"id": version_id, "thesis": thesis_id, "user": user_id},
+                {"id": version_id, "thesis": thesis_id, "user": user_id,
+                 "assumptions": json.dumps([{
+                     "assumption_id": "growth", "description": "Revenue grows",
+                     "metric_id": metric_id, "condition": "ABOVE",
+                     "threshold": 100, "unit": "USD",
+                 }])},
             )
             for run_id, year in ((previous_run_id, 2023), (current_run_id, 2024)):
                 await connection.execute(
