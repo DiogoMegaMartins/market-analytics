@@ -5,13 +5,13 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    func,
     Index,
     Integer,
+    literal_column,
     String,
     Text,
     UniqueConstraint,
-    func,
-    literal_column,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
