@@ -7,6 +7,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.auth import CompanyMembership, User
+from app.models.thesis import InvestmentThesis
+from app.models.thesis_alert import InvestmentThesisAlert
 from app.models.thesis_notifications import ThesisAlertNotification
 
 
@@ -19,6 +21,19 @@ async def create_in_app_alert_notifications(
     is the durable inbox row itself; SENT means the row is queryable by its
     intended recipient, not that an external provider was contacted.
     """
+    alert_matches_tenant = await session.scalar(
+        select(InvestmentThesisAlert.id)
+        .join(InvestmentThesis, InvestmentThesis.id == InvestmentThesisAlert.thesis_id)
+        .where(
+            InvestmentThesisAlert.id == alert_id,
+            InvestmentThesisAlert.thesis_id == thesis_id,
+            InvestmentThesis.id == thesis_id,
+            InvestmentThesis.company_id == company_id,
+        )
+    )
+    if alert_matches_tenant is None:
+        raise ValueError("alert does not belong to the supplied company and thesis")
+
     recipients = list((await session.scalars(
         select(CompanyMembership.user_id)
         .join(User, User.id == CompanyMembership.user_id)
