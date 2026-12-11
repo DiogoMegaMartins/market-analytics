@@ -26,7 +26,11 @@ async def list_thesis_notifications(
     rows = (await session.execute(
         select(ThesisAlertNotification, InvestmentThesisAlert)
         .join(InvestmentThesisAlert, InvestmentThesisAlert.id == ThesisAlertNotification.alert_id)
-        .join(InvestmentThesis, (InvestmentThesis.id == ThesisAlertNotification.thesis_id) & (InvestmentThesis.company_id == company_id))
+        .join(
+            InvestmentThesis,
+            (InvestmentThesis.id == ThesisAlertNotification.thesis_id)
+            & (InvestmentThesis.company_id == company_id),
+        )
         .where(
             ThesisAlertNotification.company_id == company_id,
             ThesisAlertNotification.recipient_user_id == user_id,
