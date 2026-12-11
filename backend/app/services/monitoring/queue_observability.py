@@ -33,8 +33,10 @@ def _render_queue_snapshot(
     lines.extend([
         "# HELP market_analytics_monitoring_queue_oldest_ready_age_seconds Age of the oldest due pending or retry job.",
         "# TYPE market_analytics_monitoring_queue_oldest_ready_age_seconds gauge",
-        "market_analytics_monitoring_queue_oldest_ready_age_seconds "
-        f"{max(0.0, oldest_ready_age_seconds):.3f}",
+        (
+            "market_analytics_monitoring_queue_oldest_ready_age_seconds "
+            f"{max(0.0, oldest_ready_age_seconds):.3f}"
+        ),
         "# HELP market_analytics_monitoring_queue_expired_leases Number of processing jobs with expired leases.",
         "# TYPE market_analytics_monitoring_queue_expired_leases gauge",
         f"market_analytics_monitoring_queue_expired_leases {max(0, int(expired_leases))}",
