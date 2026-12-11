@@ -18,6 +18,7 @@ from app.services.monitoring.job_queue import (
     claim_next_monitoring_job,
     complete_monitoring_job,
     fail_monitoring_job,
+    renew_monitoring_job_lease,
 )
 from app.services.monitoring.thesis_monitor import (
     MonitoringJobError,
@@ -25,6 +26,65 @@ from app.services.monitoring.thesis_monitor import (
 )
 
 logger = logging.getLogger("app.monitoring.worker")
+
+
+async def _maintain_job_lease(
+    *, job_id, worker_id: str, lease_seconds: int, lost_event: asyncio.Event,
+) -> None:
+    """Renew the lease in independent short transactions while work is running."""
+    interval = max(0.25, lease_seconds / 3)
+    factory = get_session_factory()
+    while True:
+        await asyncio.sleep(interval)
+        try:
+            async with factory() as session, session.begin():
+                renewed = await renew_monitoring_job_lease(
+                    session, job_id=job_id, worker_id=worker_id,
+                    lease_seconds=lease_seconds,
+                )
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            # A transient database failure is not proof of lease loss. Retry;
+            # the guarded renewal will fail once the lease actually expires.
+            logger.exception("Could not renew monitoring job lease (job_id=%s)", job_id)
+            continue
+        if not renewed:
+            logger.warning("Monitoring job lease ownership lost (job_id=%s)", job_id)
+            lost_event.set()
+            return
+
+
+async def _process_with_lease_heartbeat(
+    *, factory, job_id, worker_id: str, lease_seconds: int,
+) -> bool:
+    """Return False if ownership was lost before the handler finished."""
+    lost_event = asyncio.Event()
+    heartbeat = asyncio.create_task(_maintain_job_lease(
+        job_id=job_id, worker_id=worker_id, lease_seconds=lease_seconds,
+        lost_event=lost_event,
+    ))
+    handler = asyncio.create_task(_run_monitoring_handler(factory, job_id))
+    lost_waiter = asyncio.create_task(lost_event.wait())
+    try:
+        done, _ = await asyncio.wait(
+            {handler, lost_waiter}, return_when=asyncio.FIRST_COMPLETED,
+        )
+        if lost_waiter in done and lost_event.is_set():
+            handler.cancel()
+            await asyncio.gather(handler, return_exceptions=True)
+            return False
+        await handler
+        return True
+    finally:
+        heartbeat.cancel()
+        lost_waiter.cancel()
+        await asyncio.gather(heartbeat, lost_waiter, return_exceptions=True)
+
+
+async def _run_monitoring_handler(factory, job_id) -> None:
+    async with factory() as session, session.begin():
+        await process_thesis_monitoring_job(session, job_id)
 
 
 async def process_one_job(
@@ -41,8 +101,13 @@ async def process_one_job(
         return False
 
     try:
-        async with factory() as session, session.begin():
-            await process_thesis_monitoring_job(session, job_id)
+        lease_held = await _process_with_lease_heartbeat(
+            factory=factory, job_id=job_id, worker_id=worker_id,
+            lease_seconds=lease_seconds,
+        )
+        if not lease_held:
+            # Do not mark a job failed after ownership has moved to another worker.
+            return True
     except Exception as exc:  # noqa: BLE001 - persist safe failures and let the lease recover on DB outages
         error_code = exc.code if isinstance(exc, MonitoringJobError) else type(exc).__name__
         logger.warning("Monitoring job failed (job_id=%s, error_code=%s)", job_id, error_code)

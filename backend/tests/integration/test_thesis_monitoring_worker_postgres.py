@@ -1,4 +1,5 @@
 """End-to-end PostgreSQL test for the standalone thesis monitoring worker."""
+import asyncio
 import json
 import os
 from uuid import uuid4
@@ -19,6 +20,13 @@ async def test_worker_processes_job_and_writes_system_audit_events(monkeypatch):
     engine = create_async_engine(DATABASE_URL, pool_pre_ping=True)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr(worker, "get_session_factory", lambda: sessions)
+    original_handler = worker.process_thesis_monitoring_job
+
+    async def slow_handler(session, job_id):
+        await asyncio.sleep(1.5)  # Exceeds the one-second lease; heartbeat must keep it alive.
+        await original_handler(session, job_id)
+
+    monkeypatch.setattr(worker, "process_thesis_monitoring_job", slow_handler)
     company_id, user_id, thesis_id, version_id = (uuid4() for _ in range(4))
     previous_run_id, current_run_id = uuid4(), uuid4()
     metric_id = "revenue_growth"
@@ -84,7 +92,7 @@ async def test_worker_processes_job_and_writes_system_audit_events(monkeypatch):
                 requested_by_user_id=user_id, idempotency_key="worker-e2e",
             )
         assert job_id is not None
-        assert await worker.process_one_job(worker_id="worker-e2e", lease_seconds=60)
+        assert await worker.process_one_job(worker_id="worker-e2e", lease_seconds=1)
 
         async with sessions() as session:
             job_status = await session.scalar(text(

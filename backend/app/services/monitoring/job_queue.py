@@ -180,6 +180,34 @@ async def claim_next_monitoring_job(
     return job
 
 
+async def renew_monitoring_job_lease(
+    session: AsyncSession,
+    *,
+    job_id: UUID,
+    worker_id: str,
+    lease_seconds: int = DEFAULT_LEASE_SECONDS,
+) -> bool:
+    """Extend a live lease only while this worker still owns the job."""
+    if not worker_id or len(worker_id) > 120:
+        raise ValueError("worker_id must contain 1..120 characters")
+    if lease_seconds < 1:
+        raise ValueError("lease_seconds must be positive")
+    result = await session.execute(
+        update(ThesisMonitoringJob)
+        .where(
+            ThesisMonitoringJob.id == job_id,
+            ThesisMonitoringJob.status == "PROCESSING",
+            ThesisMonitoringJob.locked_by == worker_id,
+            ThesisMonitoringJob.lease_expires_at > func.now(),
+        )
+        .values(
+            lease_expires_at=func.now() + func.make_interval(0, 0, 0, 0, 0, 0, lease_seconds),
+            updated_at=func.now(),
+        )
+    )
+    return bool(result.rowcount)
+
+
 async def complete_monitoring_job(
     session: AsyncSession,
     *,
