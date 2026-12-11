@@ -41,7 +41,7 @@ class _TextExtractor(HTMLParser):
         if hidden and not is_void:
             self.hidden += 1
         elif self.hidden == 0 and tag in BLOCK_ELEMENTS:
-            self.parts.append("\\n")
+            self.parts.append("\n")
 
     def handle_endtag(self, tag: str) -> None:
         for index in range(len(self._tag_stack) - 1, -1, -1):
@@ -51,7 +51,7 @@ class _TextExtractor(HTMLParser):
                 self.hidden -= sum(1 for _, was_hidden in removed if was_hidden)
                 break
         if self.hidden == 0 and tag in BLOCK_ELEMENTS:
-            self.parts.append("\\n")
+            self.parts.append("\n")
 
     def handle_data(self, data: str) -> None:
         if self.hidden == 0:
