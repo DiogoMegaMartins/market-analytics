@@ -77,7 +77,7 @@ async def test_quarter_service_persists_point_in_time_values_and_source_lineage(
                 NormalizedFinancialFact.origin == "DERIVED",
                 NormalizedFinancialFact.fiscal_period == "Q2",
             ))
-            assert early_q2.value == Decimal("130")
+            assert early_q2.value == Decimal(130)
             assert early_q2.filed_at == date(2024, 8, 1)
             repeated = await service.derive_company_year(
                 session, company_id=company_id, fiscal_year=2024,
@@ -104,9 +104,9 @@ async def test_quarter_service_persists_point_in_time_values_and_source_lineage(
             for row in derived:
                 if row.fiscal_period not in latest or row.filed_at > latest[row.fiscal_period].filed_at:
                     latest[row.fiscal_period] = row
-            assert latest["Q2"].value == Decimal("160")
-            assert latest["Q3"].value == Decimal("110")
-            assert latest["Q4"].value == Decimal("130")
+            assert latest["Q2"].value == Decimal(160)
+            assert latest["Q3"].value == Decimal(110)
+            assert latest["Q4"].value == Decimal(130)
             assert latest["Q2"].filed_at == date(2024, 9, 1)
 
             edges = list((await session.scalars(select(FinancialFactLineage).where(
