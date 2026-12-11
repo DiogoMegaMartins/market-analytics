@@ -101,16 +101,16 @@ def calculate_ttm(observations: Iterable[QuarterlyObservation]) -> TTMResult:
             raise ValueError("Quarter start date must not follow end date")
     if len({row.end_date for row in rows}) != 4:
         raise ValueError("TTM observations must have unique quarter end dates")
+    for row in rows:
+        duration = (row.end_date - row.start_date).days + 1
+        if not 60 <= duration <= 120:
+            raise ValueError("TTM requires standalone quarterly, not YTD or annual, observations")
     for previous, current in pairwise(rows):
         gap = (current.end_date - previous.end_date).days
         if not 70 <= gap <= 110:
             raise ValueError("TTM observations must be consecutive quarterly periods")
         if current.start_date != previous.end_date + timedelta(days=1):
             raise ValueError("TTM quarterly periods must be contiguous without gaps or overlaps")
-    for row in rows:
-        duration = (row.end_date - row.start_date).days + 1
-        if not 60 <= duration <= 120:
-            raise ValueError("TTM requires standalone quarterly, not YTD or annual, observations")
     return TTMResult(
         metric_id=first.metric_id, value=sum((row.value for row in rows), Decimal(0)),
         unit=first.unit, currency=first.currency, period_start=rows[0].start_date,
