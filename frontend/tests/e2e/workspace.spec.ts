@@ -69,3 +69,63 @@ test("protected thesis route sends an anonymous browser to login", async ({ page
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Iniciar sessão" })).toBeVisible();
 });
+
+
+const companySearchFixture = [{
+  company: {
+    id: "11111111-1111-4111-8111-111111111111",
+    legal_name: "Example Holdings Inc.",
+    display_name: "Example Holdings",
+    status: "ACTIVE",
+  },
+  assets: [{
+    id: "22222222-2222-4222-8222-222222222222",
+    company_id: "11111111-1111-4111-8111-111111111111",
+    asset_type: "COMMON_STOCK",
+    name: "Example Holdings Class A",
+    status: "ACTIVE",
+  }],
+  identifiers: [
+    { asset_id: null, company_id: "11111111-1111-4111-8111-111111111111", identifier_type: "CIK", value: "0000123456" },
+    { asset_id: "22222222-2222-4222-8222-222222222222", company_id: null, identifier_type: "TICKER", value: "EXMP" },
+  ],
+}];
+
+async function prepareAuthenticatedWorkspace(page: import("@playwright/test").Page) {
+  await page.addInitScript(() => sessionStorage.setItem("ma_csrf_token", "playwright-csrf-token"));
+  await page.route("**/api/v1/assets/search?q=*", async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(companySearchFixture),
+    });
+  });
+}
+
+test("portfolio workspace searches and selects an authorized company and asset", async ({ page }) => {
+  await prepareAuthenticatedWorkspace(page);
+  await page.goto("/portfolio");
+
+  await page.getByLabel("Pesquisar empresa").fill("EXMP");
+  await page.getByRole("button", { name: "Pesquisar" }).click();
+
+  await expect(page.getByLabel("Resultados (1)")).toBeVisible();
+  await page.getByLabel("Resultados (1)").selectOption("11111111-1111-4111-8111-111111111111");
+  await expect(page.getByText("Example Holdings Inc.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Seleção de empresa e ativo" }).getByRole("combobox").nth(1)).toBeVisible();
+  await page.getByRole("region", { name: "Seleção de empresa e ativo" }).getByRole("combobox").nth(1).selectOption("22222222-2222-4222-8222-222222222222");
+  await expect(page.getByRole("region", { name: "Seleção de empresa e ativo" }).getByRole("combobox").nth(1)).toHaveValue("22222222-2222-4222-8222-222222222222");
+});
+
+test("valuation workspace searches and selects a company without manual UUID entry", async ({ page }) => {
+  await prepareAuthenticatedWorkspace(page);
+  await page.goto("/valuation");
+
+  await page.getByLabel("Pesquisar empresa").fill("Example");
+  await page.getByRole("button", { name: "Pesquisar" }).click();
+
+  await expect(page.getByLabel("Resultados (1)")).toBeVisible();
+  await page.getByLabel("Resultados (1)").selectOption("11111111-1111-4111-8111-111111111111");
+  await expect(page.getByText("Example Holdings Inc.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Pressupostos (JSON)")).toBeVisible();
+});
