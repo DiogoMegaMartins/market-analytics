@@ -31,8 +31,6 @@ def test_monitoring_queue_rejects_invalid_worker_and_lease():
 
 
 def test_monitoring_queue_rejects_invalid_retry_configuration():
-    import asyncio
-
     with pytest.raises(ValueError, match="retry bounds"):
         asyncio.run(
             fail_monitoring_job(
