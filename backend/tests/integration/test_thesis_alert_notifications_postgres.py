@@ -74,6 +74,10 @@ async def test_in_app_receipts_are_idempotent_and_company_role_scoped() -> None:
                     email=f"reviewer-{uuid4()}@example.test", password_hash="unused",
                     display_name="Reviewer", created_at=now,
                 )
+                peer_analyst = User(
+                    email=f"peer-{uuid4()}@example.test", password_hash="unused",
+                    display_name="Peer analyst", created_at=now,
+                )
                 other_analyst = User(
                     email=f"other-{uuid4()}@example.test", password_hash="unused",
                     display_name="Other analyst", created_at=now,
@@ -83,7 +87,8 @@ async def test_in_app_receipts_are_idempotent_and_company_role_scoped() -> None:
                     display_name="Inactive analyst", is_active=False, created_at=now,
                 )
                 session.add_all([
-                    company, other_company, analyst, admin, reviewer, other_analyst, inactive,
+                    company, other_company, analyst, admin, reviewer, peer_analyst,
+                    other_analyst, inactive,
                 ])
                 await session.flush()
                 session.add_all([
@@ -95,6 +100,9 @@ async def test_in_app_receipts_are_idempotent_and_company_role_scoped() -> None:
                     ),
                     CompanyMembership(
                         user_id=reviewer.id, company_id=company.id, role="REVIEWER", created_at=now,
+                    ),
+                    CompanyMembership(
+                        user_id=peer_analyst.id, company_id=company.id, role="ANALYST", created_at=now,
                     ),
                     CompanyMembership(
                         user_id=inactive.id, company_id=company.id, role="ANALYST", created_at=now,
