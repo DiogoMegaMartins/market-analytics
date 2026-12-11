@@ -11,7 +11,7 @@
 - Idempotent enqueue, atomic concurrent claim using `FOR UPDATE SKIP LOCKED`, lease expiry/reclaim, bounded attempts, exponential backoff with jitter, and sanitized error codes.
 - Standalone worker with independent claim, handler and completion/failure transactions; lease heartbeat; graceful SIGINT/SIGTERM handling.
 - Deterministic monitoring handler that creates idempotent thesis alerts and append-only audit events. System-generated events use a null actor; alerts require human review and never invalidate a thesis automatically.
-- Alembic revision `0028_thesis_alert_notifications` adds tenant-scoped, per-recipient delivery receipts with a unique `(alert_id, recipient_user_id)` key. New alerts from both the worker and on-demand API create receipts in the same transaction for active company Analysts/Admins.
+- Alembic revision `0028_thesis_alert_notifications` adds tenant-scoped, per-recipient delivery receipts with a unique `(alert_id, recipient_user_id)` key. New alerts from both the worker and on-demand API create receipts in the same transaction for the active thesis owner and active company Admins.
 - Authenticated in-app inbox endpoints list only the current user's receipts within the requested company and allow idempotent read acknowledgement. `SENT` means persisted and available in-app; no external provider is contacted.
 - Automatic enqueue for active theses/current versions after successful annual metric persistence, in the same PostgreSQL transaction as the `FinancialMetricRun`.
 - Opt-in local Compose service under the `monitoring` profile. The default Compose stack does not start the worker.
@@ -35,7 +35,7 @@ docker compose -f docker-compose.app.yml logs --tail=100 monitoring-worker
 
 The worker is deliberately not started by the API lifespan. Without a separately running worker, jobs remain queued; the API does not process them in the background. The Compose profile is local/pre-production packaging only and does not constitute a production deployment.
 
-The worker and on-demand monitoring path persist in-app receipts alongside new alerts. Only active `ANALYST` and `ADMIN` company members receive them. The inbox is scoped to the authenticated recipient and company. No email, SMS, push, chat, or webhook notifications are sent. Queue metrics expose aggregate state counts, oldest ready-job age, expired leases and database availability; they do not expose per-tenant identifiers or worker execution duration.
+The worker and on-demand monitoring path persist in-app receipts alongside new alerts. The active thesis owner and active company `ADMIN` members receive them. The inbox is scoped to the authenticated recipient and company. No email, SMS, push, chat, or webhook notifications are sent. Queue metrics expose aggregate state counts, oldest ready-job age, expired leases and database availability; they do not expose per-tenant identifiers or worker execution duration.
 
 ## Remaining work
 
