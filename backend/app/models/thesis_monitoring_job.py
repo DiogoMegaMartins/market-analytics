@@ -15,20 +15,20 @@ class ThesisMonitoringJob(UUIDPrimaryKeyMixin, Base):
     __tablename__ = "thesis_monitoring_jobs"
     __table_args__ = (
         UniqueConstraint("idempotency_key", name="uq_thesis_monitoring_jobs_idempotency_key"),
-        CheckConstraint("job_type IN ('THESIS_MONITOR')", name="ck_thesis_monitoring_jobs_type"),
+        CheckConstraint("job_type IN ('THESIS_MONITOR')", name="type"),
         CheckConstraint(
             "status IN ('PENDING','PROCESSING','RETRY','COMPLETED','DEAD')",
-            name="ck_thesis_monitoring_jobs_status",
+            name="status",
         ),
         CheckConstraint("attempts >= 0 AND max_attempts > 0 AND attempts <= max_attempts",
-                        name="ck_thesis_monitoring_jobs_attempts"),
+                        name="attempts"),
         CheckConstraint(
             "status <> 'PROCESSING' OR "
             "(locked_by IS NOT NULL AND locked_at IS NOT NULL AND lease_expires_at IS NOT NULL)",
-            name="ck_thesis_monitoring_jobs_lease",
+            name="lease",
         ),
         CheckConstraint("status <> 'COMPLETED' OR completed_at IS NOT NULL",
-                        name="ck_thesis_monitoring_jobs_completed"),
+                        name="completed"),
         Index("ix_thesis_monitoring_jobs_queue", "status", "available_at", "created_at"),
         Index("ix_thesis_monitoring_jobs_tenant_thesis", "company_id", "thesis_id", "created_at"),
         Index(
