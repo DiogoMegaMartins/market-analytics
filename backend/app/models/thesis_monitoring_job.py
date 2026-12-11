@@ -1,7 +1,6 @@
 from datetime import datetime
 from uuid import UUID
 
-import sqlalchemy as sa
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
@@ -11,6 +10,8 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    func,
+    literal_column,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -43,7 +44,7 @@ class ThesisMonitoringJob(UUIDPrimaryKeyMixin, Base):
         Index(
             "ix_thesis_monitoring_jobs_expired_lease",
             "lease_expires_at",
-            postgresql_where=sa.literal_column("status = 'PROCESSING'"),
+            postgresql_where=literal_column("status = 'PROCESSING'"),
         ),
     )
 
@@ -71,7 +72,7 @@ class ThesisMonitoringJob(UUIDPrimaryKeyMixin, Base):
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=8, server_default="8")
     available_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     locked_by: Mapped[str | None] = mapped_column(String(120))
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
