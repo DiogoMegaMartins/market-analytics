@@ -215,7 +215,7 @@ test("portfolio benchmark journey creates an index, records observations and rev
 
   await page.getByText("Registar novo benchmark").click();
   await page.getByLabel("Código").fill("SP500TR");
-  await page.getByLabel("Nome", { exact: true }).fill("S&P 500 Total Return");
+  await page.getByPlaceholder("S&P 500 Total Return").fill("S&P 500 Total Return");
   await page.getByLabel("Fornecedor / origem").fill("Official source");
   await page.getByRole("button", { name: "Criar benchmark" }).click();
   await expect(page.getByText("Benchmark criado.")).toBeVisible();
