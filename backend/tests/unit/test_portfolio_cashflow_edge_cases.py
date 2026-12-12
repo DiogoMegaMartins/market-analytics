@@ -27,7 +27,7 @@ def test_twr_offsetting_same_day_flows_do_not_create_a_false_subperiod():
 
     assert Decimal(result["time_weighted_return"]) == Decimal("0.1")
     assert result["external_cash_flow_count"] == 2
-    assert Decimal(result["net_external_cash_flows"]) == Decimal("0")
+    assert Decimal(result["net_external_cash_flows"]) == 0
     assert result["subperiod_count"] == 1
 
 
