@@ -56,3 +56,14 @@ def test_quality_report_rejects_invalid_gap_threshold(days):
 def test_quality_report_rejects_invalid_anomaly_threshold():
     with pytest.raises(ValueError, match="finite and positive"):
         build_benchmark_quality_report([], anomaly_threshold_percent=Decimal("NaN"))
+
+
+def test_quality_report_flags_large_negative_move_at_exact_threshold():
+    report = build_benchmark_quality_report(
+        [observation(1, "100"), observation(2, "80")],
+        anomaly_threshold_percent=Decimal(20),
+    )
+
+    assert report["summary"]["anomaly_count"] == 1
+    assert report["anomalies"][0]["change_percent"] == "-20.0"
+    assert report["rules"]["anomalies_are_review_only"] is True
