@@ -58,3 +58,34 @@ def test_relative_performance_rejects_currency_mismatch_and_invalid_levels():
         calculate_relative_performance(**args)
     with pytest.raises(ValueError, match="positive"):
         calculate_relative_performance(**{**args, "benchmark_currency": "EUR", "benchmark_end_level": "0"})
+
+
+def test_relative_performance_handles_losses_and_benchmark_declines():
+    result = calculate_relative_performance(
+        portfolio_twr="-0.05",
+        benchmark_start_level="200",
+        benchmark_end_level="180",
+        start_date=date(2026, 1, 1),
+        end_date=date(2026, 2, 1),
+        portfolio_currency="EUR",
+        benchmark_currency="EUR",
+    )
+
+    assert Decimal(result["portfolio_twr"]) == Decimal("-0.05")
+    assert Decimal(result["benchmark_total_return"]) == Decimal("-0.1")
+    assert Decimal(result["relative_return"]) == Decimal("0.05")
+    assert Decimal(result["relative_return_percentage_points"]) == Decimal("5.00")
+
+
+@pytest.mark.parametrize("bad_return", ["NaN", "Infinity", "-Infinity", "not-a-number"])
+def test_relative_performance_rejects_non_finite_or_invalid_portfolio_returns(bad_return):
+    with pytest.raises(ValueError, match="portfolio_twr"):
+        calculate_relative_performance(
+            portfolio_twr=bad_return,
+            benchmark_start_level="100",
+            benchmark_end_level="110",
+            start_date=date(2026, 1, 1),
+            end_date=date(2026, 2, 1),
+            portfolio_currency="EUR",
+            benchmark_currency="EUR",
+        )
