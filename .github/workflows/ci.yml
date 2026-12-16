@@ -617,7 +617,7 @@ jobs:
           trap cleanup EXIT
           API_READY=false
           for attempt in $(seq 1 60); do
-            if curl --fail --silent "$API_BASE_URL/../health/live" >/dev/null 2>&1; then
+            if curl --fail --silent "http://127.0.0.1:8000/health/live" >/dev/null 2>&1; then
               API_READY=true
               break
             fi
