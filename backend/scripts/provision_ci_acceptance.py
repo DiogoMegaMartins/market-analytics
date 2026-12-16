@@ -25,7 +25,8 @@ async def main() -> None:
     factory = async_sessionmaker(engine, expire_on_commit=False)
     try:
         async with factory() as session:
-            own_company = Company(legal_name=f"CI acceptance own tenant {uuid4()}")
+            own_company_name = f"CI acceptance own tenant {uuid4()}"
+            own_company = Company(legal_name=own_company_name)
             foreign_company = Company(legal_name=f"CI acceptance foreign tenant {uuid4()}")
             user = User(
                 email=email,
@@ -52,6 +53,7 @@ async def main() -> None:
                 f"MA_ACCEPTANCE_EMAIL={email}\n"
                 f"MA_ACCEPTANCE_PASSWORD={password}\n"
                 f"MA_ACCEPTANCE_COMPANY_ID={own_company.id}\n"
+                f"MA_ACCEPTANCE_COMPANY_NAME={own_company_name}\n"
                 f"MA_ACCEPTANCE_FOREIGN_COMPANY_ID={foreign_company.id}\n",
                 encoding="utf-8",
             )
