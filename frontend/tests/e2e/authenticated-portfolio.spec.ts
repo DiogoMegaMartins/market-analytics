@@ -45,6 +45,6 @@ test("authenticated browser creates a portfolio and reconciles a real PostgreSQL
   await expect(page.getByRole("status").filter({ hasText: "Movimento registado no ledger imutável." })).toBeVisible();
   await expect(page.getByText(/1 movimentos incluídos/)).toBeVisible();
   await expect(page.getByText("BALANCED", { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole("cell", { name: "DEPOSIT", exact: true })).toBeVisible();
+  await expect(page.getByText("DEPOSIT", { exact: true })).toBeVisible();
   await expect(page.getByText(/1\s?250,00/)).toBeVisible();
 });
