@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import os
 import secrets
+import shlex
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
@@ -53,7 +54,7 @@ async def main() -> None:
                 f"MA_ACCEPTANCE_EMAIL={email}\n"
                 f"MA_ACCEPTANCE_PASSWORD={password}\n"
                 f"MA_ACCEPTANCE_COMPANY_ID={own_company.id}\n"
-                f"MA_ACCEPTANCE_COMPANY_NAME={own_company_name}\n"
+                f"MA_ACCEPTANCE_COMPANY_NAME={shlex.quote(own_company_name)}\n"
                 f"MA_ACCEPTANCE_FOREIGN_COMPANY_ID={foreign_company.id}\n",
                 encoding="utf-8",
             )
