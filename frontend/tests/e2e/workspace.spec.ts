@@ -227,7 +227,7 @@ test("portfolio benchmark journey creates an index, records observations and rev
   await expect(page.getByText("Observação registada; o histórico é append-only.")).toBeVisible();
   await expect(page.getByText("100", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Analisar qualidade" }).click();
+  await page.getByRole("button", { name: "Analisar qualidade", exact: true }).click();
   await expect(page.getByText("Intervalos longos")).toBeVisible();
   await expect(page.getByText("Problemas de proveniência")).toBeVisible();
 
