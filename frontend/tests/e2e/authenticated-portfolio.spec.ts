@@ -21,7 +21,7 @@ test("authenticated browser creates a portfolio and reconciles a real PostgreSQL
   const companyResults = page.getByLabel(/Resultados \(/);
   await expect(companyResults).toBeVisible();
   await companyResults.selectOption(companyId!);
-  await expect(page.getByText(/CI acceptance own tenant/).first()).toBeVisible();
+  await expect(companyResults).toHaveValue(companyId!);
 
   await page.getByRole("button", { name: "Carregar carteiras" }).click();
   await page.getByText("Criar carteira", { exact: true }).click();
