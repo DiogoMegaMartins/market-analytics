@@ -1,6 +1,7 @@
 """Durable delivery worker for in-app thesis alert notifications."""
 from __future__ import annotations
 
+import logging
 import random
 from uuid import UUID
 
@@ -13,6 +14,8 @@ from app.models.thesis_alert import InvestmentThesisAlert
 from app.models.thesis_notifications import ThesisAlertNotification
 from app.models.thesis_notification_outbox import ThesisNotificationOutbox
 from app.platform.database.session import get_session_factory
+
+logger = logging.getLogger("app.monitoring.notification_outbox")
 
 OUTBOX_LEASE_SECONDS = 120
 OUTBOX_MAX_ATTEMPTS = 8
@@ -148,9 +151,14 @@ async def process_one_notification(*, worker_id: str) -> bool:
         async with factory() as session, session.begin():
             await deliver_claimed_notification(session, outbox_id=outbox_id, worker_id=worker_id)
     except Exception as exc:
-        async with factory() as session, session.begin():
-            await fail_claimed_notification(
-                session, outbox_id=outbox_id, worker_id=worker_id,
-                error_code=type(exc).__name__,
-            )
+        try:
+            async with factory() as session, session.begin():
+                await fail_claimed_notification(
+                    session, outbox_id=outbox_id, worker_id=worker_id,
+                    error_code=type(exc).__name__,
+                )
+        except Exception:
+            # If the database is unavailable, the PROCESSING lease is the
+            # recovery mechanism; do not terminate the whole worker process.
+            logger.exception("Could not record notification delivery failure (outbox_id=%s)", outbox_id)
     return True
