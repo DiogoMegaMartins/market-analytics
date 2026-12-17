@@ -67,3 +67,14 @@ The worker and on-demand monitoring path persist in-app receipts alongside new a
 - External notifications enabled by default.
 - Automatic changes to investment theses or portfolio decisions.
 - Claims of exactly-once execution. The target is durable at-least-once task processing with idempotent handlers.
+
+
+## Notification outbox hardening (revision 0029)
+
+- Added a separate tenant-scoped `thesis_notification_outbox` with per-alert/per-recipient idempotency, bounded attempts, leases, retry scheduling and terminal failure state.
+- Alert creation now enqueues delivery intents in the same transaction as the alert, instead of marking inbox receipts as delivered immediately.
+- The standalone worker drains the outbox independently from monitoring jobs. Delivery rechecks active membership and thesis ownership/admin eligibility, writes the in-app inbox receipt and marks the outbox item SENT atomically.
+- Transient failures are retried with bounded exponential backoff and jitter; expired PROCESSING leases can be reclaimed. Authorization loss is terminal and does not expose alert content.
+- Prometheus exposes fixed-cardinality outbox state, oldest-ready age and expired-lease metrics. No tenant/user identifiers are emitted.
+- External email/SMS/push providers remain intentionally unsupported and disabled. SENT means delivered to the internal inbox only.
+- Added PostgreSQL coverage for enqueue idempotency, role/tenant scoping, retry and delivery, plus worker dispatch.
