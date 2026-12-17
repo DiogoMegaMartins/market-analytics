@@ -372,7 +372,7 @@ async def monitor_thesis(
         previous_by_metric = {r.metric_id: r for r in previous_rows if r.status == "CALCULATED" and r.value is not None}
     current_by_metric = {r.metric_id: r for r in rows if r.status == "CALCULATED" and r.value is not None}
     created = []
-    notifications_created = 0
+    notifications_queued = 0
     now = datetime.now(UTC)
     for item in evaluation["assumption_evaluations"]:
         detected = ([ ("THRESHOLD_BREACH", {"evaluation": item}) ]
