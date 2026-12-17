@@ -187,8 +187,15 @@ async def test_in_app_receipts_are_idempotent_and_company_role_scoped() -> None:
                 )
                 second_outbox_id = await claim_next_notification(session, worker_id="notification-test")
                 assert second_outbox_id is not None
+                second_item = await session.scalar(select(ThesisNotificationOutbox).where(
+                    ThesisNotificationOutbox.id == second_outbox_id,
+                ))
+                second_item.lease_expires_at = datetime.now(UTC) - timedelta(seconds=1)
+                recovered_id = await claim_next_notification(session, worker_id="notification-recovery")
+                assert recovered_id == second_outbox_id
+                assert second_item.attempts == 2
                 assert await deliver_claimed_notification(
-                    session, outbox_id=second_outbox_id, worker_id="notification-test",
+                    session, outbox_id=second_outbox_id, worker_id="notification-recovery",
                 )
                 receipts = list((await session.scalars(select(ThesisAlertNotification).where(
                     ThesisAlertNotification.alert_id == alert.id,
