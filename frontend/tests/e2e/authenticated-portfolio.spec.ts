@@ -24,7 +24,7 @@ test("authenticated browser creates a portfolio and reconciles a real PostgreSQL
   await expect(companyResults).toHaveValue(companyId!);
 
   await page.getByRole("button", { name: "Carregar carteiras" }).click();
-  await page.getByText("Criar carteira", { exact: true }).click();
+  await page.locator("summary").filter({ hasText: "Criar carteira" }).click();
   const portfolioName = `CI browser portfolio ${Date.now()}`;
   await page.getByLabel("Nome", { exact: true }).fill(portfolioName);
   await page.getByLabel("Moeda base").selectOption("USD");
