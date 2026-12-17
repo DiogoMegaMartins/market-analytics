@@ -10,8 +10,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.services.monitoring import notification_outbox, worker
 from app.services.monitoring.job_queue import enqueue_monitoring_job
-from app.services.monitoring.thesis_monitor import process_thesis_monitoring_job
 from app.services.monitoring.notification_outbox import process_one_notification
+from app.services.monitoring.thesis_monitor import process_thesis_monitoring_job
 
 DATABASE_URL = os.getenv("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not DATABASE_URL, reason="TEST_DATABASE_URL is not configured")
