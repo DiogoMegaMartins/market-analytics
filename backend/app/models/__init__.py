@@ -39,6 +39,7 @@ from app.models.thesis import InvestmentThesis, InvestmentThesisEvent, Investmen
 from app.models.thesis_alert import InvestmentThesisAlert, InvestmentThesisAlertEvent
 from app.models.thesis_evidence import InvestmentThesisEvidenceLink
 from app.models.thesis_monitoring_job import ThesisMonitoringJob
+from app.models.thesis_notification_outbox import ThesisNotificationOutbox
 from app.models.thesis_notifications import ThesisAlertNotification
 from app.platform.database.base import Base
 
@@ -55,5 +56,5 @@ __all__ = [
     "LoginRateLimit", "NormalizedFinancialFact", "Portfolio", "PortfolioBenchmark",
     "PortfolioBenchmarkObservation", "PortfolioTransaction", "PortfolioValuationSnapshot",
     "SECProviderCache", "SECRawCompanyFacts", "ThesisAlertNotification",
-    "ThesisMonitoringJob", "User", "ValuationRun",
+    "ThesisMonitoringJob", "ThesisNotificationOutbox", "User", "ValuationRun",
 ]

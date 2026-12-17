@@ -83,3 +83,17 @@ def test_thesis_notification_model_and_inbox_routes_are_registered():
     assert "/thesis/companies/{company_id}/notifications/{notification_id}/read" in paths
     read_route = next(route for route in router.routes if route.path.endswith("/{notification_id}/read"))
     assert read_route.methods == {"PATCH"}
+
+
+
+def test_notification_outbox_model_is_durable_and_registered():
+    from app.models import Base
+    from app.models.thesis_notification_outbox import ThesisNotificationOutbox
+
+    table = Base.metadata.tables["thesis_notification_outbox"]
+    assert ThesisNotificationOutbox.__tablename__ == "thesis_notification_outbox"
+    assert {"company_id", "thesis_id", "alert_id", "recipient_user_id", "status",
+            "attempts", "max_attempts", "available_at", "locked_by",
+            "lease_expires_at", "last_error", "sent_at"}.issubset(table.columns.keys())
+    assert any(index.name == "ix_thesis_notification_outbox_queue" for index in table.indexes)
+    assert any(index.name == "ix_thesis_notification_outbox_expired_lease" for index in table.indexes)
