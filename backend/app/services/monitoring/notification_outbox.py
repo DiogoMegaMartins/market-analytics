@@ -11,8 +11,8 @@ from sqlalchemy.dialects.postgresql import insert
 from app.models.auth import CompanyMembership, User
 from app.models.thesis import InvestmentThesis
 from app.models.thesis_alert import InvestmentThesisAlert
-from app.models.thesis_notifications import ThesisAlertNotification
 from app.models.thesis_notification_outbox import ThesisNotificationOutbox
+from app.models.thesis_notifications import ThesisAlertNotification
 from app.platform.database.session import get_session_factory
 
 logger = logging.getLogger("app.monitoring.notification_outbox")
@@ -150,7 +150,7 @@ async def process_one_notification(*, worker_id: str) -> bool:
     try:
         async with factory() as session, session.begin():
             await deliver_claimed_notification(session, outbox_id=outbox_id, worker_id=worker_id)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - retryable delivery failures must be recorded
         try:
             async with factory() as session, session.begin():
                 await fail_claimed_notification(
