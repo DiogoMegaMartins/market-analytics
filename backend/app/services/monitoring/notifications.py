@@ -1,5 +1,4 @@
 """Recipient-safe persistence for in-app thesis alert notifications."""
-from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import or_, select
