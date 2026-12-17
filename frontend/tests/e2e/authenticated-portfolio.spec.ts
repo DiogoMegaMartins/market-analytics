@@ -47,5 +47,5 @@ test("authenticated browser creates a portfolio and reconciles a real PostgreSQL
   await expect(page.getByText(/1 movimentos incluídos/)).toBeVisible();
   await expect(page.getByText("BALANCED", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("rowheader", { name: "DEPOSIT", exact: true })).toBeVisible();
-  await expect(page.getByRole("cell", { name: /^1250,00\\s?US\\$/ })).toBeVisible();
+  await expect(page.getByRole("cell", { name: /^1250,00\s?US\$/ })).toBeVisible();
 });
