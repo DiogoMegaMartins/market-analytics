@@ -26,14 +26,17 @@ test("authenticated browser creates a portfolio and reconciles a real PostgreSQL
   await page.getByRole("button", { name: "Carregar carteiras" }).click();
   await page.locator("summary").filter({ hasText: "Criar carteira" }).click();
   const portfolioName = `CI browser portfolio ${Date.now()}`;
-  await page.getByLabel("Nome", { exact: true }).fill(portfolioName);
+  await page.getByPlaceholder("Ex.: Long-term holdings").fill(portfolioName);
   await page.getByLabel("Moeda base").selectOption("USD");
   await page.getByRole("button", { name: "Criar carteira" }).click();
 
   const portfolioSelect = page.getByLabel("Carteira");
   await expect(portfolioSelect).toBeVisible();
   await expect(portfolioSelect).toContainText(portfolioName);
-  await portfolioSelect.selectOption({ label: new RegExp(portfolioName) });
+  const createdPortfolioOption = portfolioSelect.locator("option").filter({ hasText: portfolioName }).first();
+  const createdPortfolioId = await createdPortfolioOption.getAttribute("value");
+  expect(createdPortfolioId).toBeTruthy();
+  await portfolioSelect.selectOption(createdPortfolioId!);
 
   await page.getByLabel("Tipo de movimento").selectOption("DEPOSIT");
   await page.getByLabel("Valor bruto (USD)").fill("1250.00");
