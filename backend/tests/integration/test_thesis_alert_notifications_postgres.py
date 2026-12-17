@@ -12,14 +12,14 @@ from app.models.financial_data import FinancialMetricRun
 from app.models.identity import Company
 from app.models.thesis import InvestmentThesis, InvestmentThesisVersion
 from app.models.thesis_alert import InvestmentThesisAlert
-from app.models.thesis_notifications import ThesisAlertNotification
 from app.models.thesis_notification_outbox import ThesisNotificationOutbox
-from app.services.monitoring.notifications import create_in_app_alert_notifications
+from app.models.thesis_notifications import ThesisAlertNotification
 from app.services.monitoring.notification_outbox import (
     claim_next_notification,
     deliver_claimed_notification,
     fail_claimed_notification,
 )
+from app.services.monitoring.notifications import create_in_app_alert_notifications
 
 DATABASE_URL = os.getenv("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not DATABASE_URL, reason="TEST_DATABASE_URL is not configured")
