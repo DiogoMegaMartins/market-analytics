@@ -13,7 +13,9 @@ from app.models.identity import Company
 from app.models.thesis import InvestmentThesis, InvestmentThesisVersion
 from app.models.thesis_alert import InvestmentThesisAlert
 from app.models.thesis_notifications import ThesisAlertNotification
+from app.models.thesis_notification_outbox import ThesisNotificationOutbox
 from app.services.monitoring.notifications import create_in_app_alert_notifications
+from app.services.monitoring.notification_outbox import claim_next_notification, deliver_claimed_notification
 
 DATABASE_URL = os.getenv("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not DATABASE_URL, reason="TEST_DATABASE_URL is not configured")
@@ -36,12 +38,18 @@ async def test_thesis_alert_notification_schema_is_migrated_and_idempotent() -> 
                 "SELECT conname FROM pg_constraint "
                 "WHERE conrelid = to_regclass('thesis_alert_notifications')"
             )))
-        assert revision == "0028_thesis_alert_notifications"
+        assert revision == "0029_thesis_notification_outbox"
         assert {
             "company_id", "thesis_id", "alert_id", "recipient_user_id",
             "status", "created_at", "delivered_at", "read_at", "last_error",
         }.issubset(columns)
         assert "ix_thesis_alert_notifications_inbox" in indexes
+        outbox_columns = set(await connection.scalars(text(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = 'thesis_notification_outbox'"
+        )))
+        assert {"company_id", "thesis_id", "alert_id", "recipient_user_id", "status", "attempts", "max_attempts", "available_at", "lease_expires_at", "last_error", "sent_at"}.issubset(outbox_columns)
+        assert "ix_thesis_notification_outbox_queue" in indexes
         assert {
             "uq_thesis_alert_notification_recipient",
             "ck_thesis_alert_notifications_status",
@@ -142,16 +150,31 @@ async def test_in_app_receipts_are_idempotent_and_company_role_scoped() -> None:
                 second = await create_in_app_alert_notifications(
                     session, company_id=company.id, thesis_id=thesis.id, alert_id=alert.id,
                 )
-                receipts = list((await session.scalars(select(ThesisAlertNotification).where(
-                    ThesisAlertNotification.alert_id == alert.id,
+                outbox_items = list((await session.scalars(select(ThesisNotificationOutbox).where(
+                    ThesisNotificationOutbox.alert_id == alert.id,
                 ))).all())
                 assert first == 2
                 assert second == 0
+                assert {item.recipient_user_id for item in outbox_items} == {analyst.id, admin.id}
+                assert all(item.status == "PENDING" for item in outbox_items)
+                assert not list((await session.scalars(select(ThesisAlertNotification).where(
+                    ThesisAlertNotification.alert_id == alert.id,
+                ))).all())
+                for _ in range(2):
+                    outbox_id = await claim_next_notification(session, worker_id="notification-test")
+                    assert outbox_id is not None
+                    assert await deliver_claimed_notification(
+                        session, outbox_id=outbox_id, worker_id="notification-test",
+                    )
+                receipts = list((await session.scalars(select(ThesisAlertNotification).where(
+                    ThesisAlertNotification.alert_id == alert.id,
+                ))).all())
                 assert {receipt.recipient_user_id for receipt in receipts} == {analyst.id, admin.id}
-                assert all(
-                    receipt.status == "SENT" and receipt.delivered_at is not None
-                    for receipt in receipts
-                )
+                assert all(receipt.status == "SENT" and receipt.delivered_at is not None for receipt in receipts)
+                sent_items = list((await session.scalars(select(ThesisNotificationOutbox).where(
+                    ThesisNotificationOutbox.alert_id == alert.id,
+                ))).all())
+                assert all(item.status == "SENT" and item.sent_at is not None for item in sent_items)
                 with pytest.raises(ValueError, match="does not belong"):
                     await create_in_app_alert_notifications(
                         session, company_id=other_company.id, thesis_id=thesis.id,
