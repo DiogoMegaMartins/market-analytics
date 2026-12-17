@@ -104,7 +104,7 @@ async def process_thesis_monitoring_job(session: AsyncSession, job_id: UUID) -> 
     }
 
     created_ids = []
-    notifications_created = 0
+    notifications_queued = 0
     now = datetime.now(UTC)
     for item in evaluation["assumption_evaluations"]:
         detected = (
