@@ -10,7 +10,6 @@ from sqlalchemy.dialects.postgresql import insert
 from app.models.auth import CompanyMembership, User
 from app.models.thesis import InvestmentThesis
 from app.models.thesis_alert import InvestmentThesisAlert
-from app.models.thesis_monitoring_job import ThesisMonitoringJob
 from app.models.thesis_notifications import ThesisAlertNotification
 from app.models.thesis_notification_outbox import ThesisNotificationOutbox
 from app.platform.database.session import get_session_factory
