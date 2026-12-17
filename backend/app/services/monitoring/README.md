@@ -1,8 +1,8 @@
 # Monitoring and Alert Delivery
 
-**Estado: IN PROGRESS — produtor automático, fila PostgreSQL, worker standalone, inbox in-app e reconciliação tenant-scoped implementados; deployment de produção e canais externos continuam pendentes.**
+**Estado: IN PROGRESS — produtor automático, fila PostgreSQL, worker standalone, outbox durável, inbox in-app, reconciliação tenant-scoped e métricas operacionais implementados; deployment de produção e canais externos continuam pendentes.**
 
-A API mantém o endpoint on-demand `POST /thesis/{thesis_id}/monitor`. A fila durável suporta enqueue idempotente, claim concorrente com `FOR UPDATE SKIP LOCKED`, leases, recuperação e retries.
+A API mantém o endpoint on-demand `POST /thesis/{thesis_id}/monitor`. A fila de jobs durável suporta enqueue idempotente, claim concorrente com `FOR UPDATE SKIP LOCKED`, leases, recuperação e retries. A outbox de notificações usa o mesmo padrão de claim/lease, com tentativas limitadas, backoff exponencial com jitter e estado terminal `FAILED`.
 
 O worker pode ser executado separadamente no backend com:
 
@@ -27,7 +27,7 @@ python -m app.services.monitoring.reconcile --company-id <COMPANY_UUID> --limit 
 
 Pode ser indicado um `--metric-run-id` para reconciliar um run específico. Sem esse argumento, é escolhido o run mais recente da empresa. O limite permitido é 1–500 teses ativas por lote; só é considerada a versão atual de cada tese. Se `next_after_thesis_id` vier preenchido na saída JSON, o scheduler deve passar esse valor em `--after-thesis-id` na chamada seguinte, até o cursor vir nulo. A chave idempotente é a mesma do produtor normal (`metric-run:{run_id}:version:{version_id}`), pelo que a reconciliação repara enqueues em falta sem duplicar jobs já existentes. O comando não descobre empresas nem percorre tenants por si: o scheduler/orquestrador tem de fornecer explicitamente o company ID. Cada invocação confirma apenas o lote limitado.
 
-Os eventos gerados pelo worker usam `actor_user_id = NULL` para não atribuir falsamente ações automáticas a um utilizador. Eventos iniciados por utilizadores continuam a registar o respetivo ator. Alertas são determinísticos e exigem revisão humana; não há invalidação automática de teses nem canais externos de notificação. Quando um alerta novo é criado (pelo worker ou endpoint on-demand), a mesma transação grava um recibo in-app ao proprietário da tese e aos membros ativos `ADMIN` da empresa. A chave única `(alert_id, recipient_user_id)` evita duplicados. `SENT` significa que o recibo está persistido e disponível na inbox interna; não significa envio por email/SMS/push.
+Os eventos gerados pelo worker usam `actor_user_id = NULL` para não atribuir falsamente ações automáticas a um utilizador. Eventos iniciados por utilizadores continuam a registar o respetivo ator. Alertas são determinísticos e exigem revisão humana; não há invalidação automática de teses nem canais externos de notificação. Quando um alerta novo é criado (pelo worker ou endpoint on-demand), a mesma transação grava uma intenção de entrega na `thesis_notification_outbox` para o proprietário da tese e membros ativos `ADMIN` da empresa. A chave única `(alert_id, recipient_user_id)` evita duplicados. O worker reclama itens com `FOR UPDATE SKIP LOCKED`; cada tentativa tem lease, contador limitado e backoff exponencial com jitter. Depois de confirmar novamente a associação ativa do destinatário à empresa, a entrega cria o recibo na inbox e marca a outbox como `SENT` na mesma transação. Perda de autorização termina em `FAILED` sem revelar conteúdo. Falhas transitórias ficam em `RETRY`; leases expirados são recuperáveis por outro worker. `SENT` significa que o recibo está persistido e disponível na inbox interna; não significa envio por email/SMS/push. A outbox está preparada apenas para entrega in-app; providers externos continuam fora do âmbito e desligados.
 
 ## Queue metrics
 
@@ -36,7 +36,10 @@ O endpoint Prometheus `GET /metrics` inclui agora métricas agregadas da fila, c
 - `market_analytics_monitoring_queue_oldest_ready_age_seconds`: idade do job mais antigo pronto para processamento.
 - `market_analytics_monitoring_queue_expired_leases`: jobs em processamento com lease expirado.
 - `market_analytics_monitoring_queue_database_up`: indica se foi possível consultar a fila.
+- `market_analytics_notification_outbox_jobs{state}`: itens de outbox por estado (`pending`, `processing`, `retry`, `sent`, `failed`).
+- `market_analytics_notification_outbox_oldest_ready_age_seconds`: idade do item de outbox pronto mais antigo.
+- `market_analytics_notification_outbox_expired_leases`: leases expirados na outbox.
 
-As métricas não incluem IDs de empresas, teses, utilizadores ou jobs. Se a base de dados estiver indisponível, o endpoint continua a devolver as restantes métricas e assinala `database_up = 0` para a fila. A consulta é global e agregada, não altera estados nem reclama jobs.
+As métricas não incluem IDs de empresas, teses, utilizadores ou jobs. Se a base de dados estiver indisponível, o endpoint continua a devolver as restantes métricas e assinala `database_up = 0` para a fila. A consulta é global e agregada, não altera estados nem reclama jobs nem itens de outbox.
 
 Para execução local integrada, pode iniciar o serviço Compose opcional com `docker compose --profile monitoring -f docker-compose.app.yml up --build -d`. Sem esse perfil, o worker não arranca. A inbox autenticada está disponível em `GET /thesis/companies/{company_id}/notifications`; `PATCH /thesis/companies/{company_id}/notifications/{notification_id}/read` marca a leitura. O utilizador só consulta os próprios recibos e a rota confirma a empresa da tese. Ainda não existe deployment do worker em produção nem canais externos de notificação. A fila pode acumular jobs até existir um worker ativo; a API não os processa em background.

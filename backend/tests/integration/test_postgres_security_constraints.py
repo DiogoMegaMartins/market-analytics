@@ -17,7 +17,7 @@ async def test_database_is_migrated_to_security_head():
     try:
         async with engine.connect() as connection:
             revision = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-        assert revision == "0028_thesis_alert_notifications"
+        assert revision == "0029_thesis_notification_outbox"
     finally:
         await engine.dispose()
 

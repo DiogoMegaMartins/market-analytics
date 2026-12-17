@@ -104,7 +104,7 @@ async def process_thesis_monitoring_job(session: AsyncSession, job_id: UUID) -> 
     }
 
     created_ids = []
-    notifications_created = 0
+    notifications_queued = 0
     now = datetime.now(UTC)
     for item in evaluation["assumption_evaluations"]:
         detected = (
@@ -156,7 +156,7 @@ async def process_thesis_monitoring_job(session: AsyncSession, job_id: UUID) -> 
                 created_at=now,
             ))
             created_ids.append(str(alert_id))
-            notifications_created += await create_in_app_alert_notifications(
+            notifications_queued += await create_in_app_alert_notifications(
                 session, company_id=job.company_id, thesis_id=thesis.id, alert_id=alert_id,
             )
 
@@ -176,6 +176,6 @@ async def process_thesis_monitoring_job(session: AsyncSession, job_id: UUID) -> 
     return {
         "thesis_id": str(thesis.id), "metric_run_id": str(run.id),
         "fiscal_year": run.fiscal_year, "created_alerts": len(created_ids),
-        "notifications_created": notifications_created,
+        "notifications_queued": notifications_queued,
         "automatic_invalidation": False,
     }

@@ -20,6 +20,7 @@ from app.services.monitoring.job_queue import (
     fail_monitoring_job,
     renew_monitoring_job_lease,
 )
+from app.services.monitoring.notification_outbox import process_one_notification
 from app.services.monitoring.thesis_monitor import (
     MonitoringJobError,
     process_thesis_monitoring_job,
@@ -145,8 +146,9 @@ async def run_worker(
     logger.info("Thesis monitoring worker started (worker_id=%s)", worker_id)
     try:
         while not stop.is_set():
-            processed = await process_one_job(worker_id=worker_id, lease_seconds=lease_seconds)
-            if not processed:
+            processed_job = await process_one_job(worker_id=worker_id, lease_seconds=lease_seconds)
+            processed_notification = await process_one_notification(worker_id=worker_id)
+            if not processed_job and not processed_notification:
                 try:
                     await asyncio.wait_for(stop.wait(), timeout=poll_interval)
                 except TimeoutError:

@@ -12,6 +12,8 @@ def test_queue_metrics_render_fixed_states_without_sensitive_identifiers() -> No
     assert 'market_analytics_monitoring_queue_jobs{state="dead"} 1' in rendered
     assert "market_analytics_monitoring_queue_oldest_ready_age_seconds 42.250" in rendered
     assert "market_analytics_monitoring_queue_expired_leases 2" in rendered
+    assert 'market_analytics_notification_outbox_jobs{state="pending"} 0' in rendered
+    assert "market_analytics_notification_outbox_expired_leases 0" in rendered
     assert "company_id" not in rendered
     assert "thesis_id" not in rendered
     assert "user_id" not in rendered
@@ -26,3 +28,4 @@ def test_queue_metrics_report_database_unavailable_without_leaking_details() -> 
     )
     assert "market_analytics_monitoring_queue_database_up 0" in rendered
     assert 'market_analytics_monitoring_queue_jobs{state="pending"} 0' in rendered
+    assert 'market_analytics_notification_outbox_jobs{state="pending"} 0' in rendered
