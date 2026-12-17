@@ -9,17 +9,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.auth import CompanyMembership, User
 from app.models.thesis import InvestmentThesis
 from app.models.thesis_alert import InvestmentThesisAlert
-from app.models.thesis_notifications import ThesisAlertNotification
+from app.models.thesis_notification_outbox import ThesisNotificationOutbox
 
 
 async def create_in_app_alert_notifications(
     session: AsyncSession, *, company_id: UUID, thesis_id: UUID, alert_id: UUID,
 ) -> int:
-    """Persist one in-app receipt for the thesis owner and active company admins, idempotently.
+    """Persist one durable outbox item per eligible recipient, idempotently.
 
-    Call in the same transaction that inserts the source alert. In-app delivery
-    is the durable inbox row itself; SENT means the row is queryable by its
-    intended recipient, not that an external provider was contacted.
+    Call in the same transaction that inserts the source alert. The separate
+    dispatcher creates the inbox receipt and marks the outbox item SENT.
     """
     alert_matches_tenant = await session.scalar(
         select(InvestmentThesisAlert.id)
@@ -50,24 +49,22 @@ async def create_in_app_alert_notifications(
     )).all())
     if not recipients:
         return 0
-    now = datetime.now(UTC)
     created = 0
     for recipient_id in recipients:
         inserted = await session.scalar(
-            insert(ThesisAlertNotification)
+            insert(ThesisNotificationOutbox)
             .values(
                 company_id=company_id,
                 thesis_id=thesis_id,
                 alert_id=alert_id,
                 recipient_user_id=recipient_id,
-                status="SENT",
-                created_at=now,
-                delivered_at=now,
+                status="PENDING",
+                max_attempts=8,
             )
             .on_conflict_do_nothing(
-                constraint="uq_thesis_alert_notification_recipient",
+                constraint="uq_thesis_notification_outbox_recipient",
             )
-            .returning(ThesisAlertNotification.id)
+            .returning(ThesisNotificationOutbox.id)
         )
         if inserted is not None:
             created += 1
