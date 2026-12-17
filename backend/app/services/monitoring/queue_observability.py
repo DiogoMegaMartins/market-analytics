@@ -62,7 +62,7 @@ def _render_queue_snapshot(
         "# TYPE market_analytics_notification_outbox_expired_leases gauge",
         f"market_analytics_notification_outbox_expired_leases {max(0, int(expired_outbox_leases))}",
     ])
-    return "\\n".join(lines) + "\\n"
+    return "\n".join(lines) + "\n"
 
 
 async def render_monitoring_queue_metrics() -> str:
