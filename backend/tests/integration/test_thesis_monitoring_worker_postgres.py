@@ -8,9 +8,10 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.services.monitoring import worker, notification_outbox
+from app.services.monitoring import worker, notification_outbox, notification_outbox
 from app.services.monitoring.job_queue import enqueue_monitoring_job
 from app.services.monitoring.thesis_monitor import process_thesis_monitoring_job
+from app.services.monitoring.notification_outbox import process_one_notification
 from app.services.monitoring.notification_outbox import process_one_notification
 
 DATABASE_URL = os.getenv("TEST_DATABASE_URL")
@@ -22,6 +23,7 @@ async def test_worker_processes_job_and_writes_system_audit_events(monkeypatch):
     engine = create_async_engine(DATABASE_URL, pool_pre_ping=True)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr(worker, "get_session_factory", lambda: sessions)
+    monkeypatch.setattr(notification_outbox, "get_session_factory", lambda: sessions)
     monkeypatch.setattr(notification_outbox, "get_session_factory", lambda: sessions)
     original_handler = worker.process_thesis_monitoring_job
 
@@ -96,6 +98,7 @@ async def test_worker_processes_job_and_writes_system_audit_events(monkeypatch):
             )
         assert job_id is not None
         assert await worker.process_one_job(worker_id="worker-e2e", lease_seconds=1)
+        assert await process_one_notification(worker_id="worker-e2e")
         assert await process_one_notification(worker_id="worker-e2e")
 
         # Replaying the same detection is safe: the database uniqueness key
