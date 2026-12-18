@@ -40,7 +40,10 @@ async def main() -> None:
 
     db_url = required("TEST_DATABASE_URL")
     db = urlsplit(db_url)
-    if db.scheme not in {"postgresql+asyncpg", "postgresql", "postgres"} or db.hostname not in LOOPBACK:
+    if (
+        db.scheme not in {"postgresql+asyncpg", "postgresql", "postgres"}
+        or db.hostname not in LOOPBACK
+    ):
         raise SystemExit("Refusing load probe against a non-loopback TEST_DATABASE_URL")
 
     concurrency = int(os.getenv("MA_LOAD_TEST_CONCURRENCY", "5"))
@@ -93,9 +96,18 @@ async def main() -> None:
             nonlocal peak_total, peak_active
             while not finished.is_set():
                 row = await observer.fetchrow(
-                    "SELECT count(*) FILTER (WHERE application_name IS DISTINCT FROM 'ma-load-observer') AS total, "
-                    "count(*) FILTER (WHERE state = 'active' AND application_name IS DISTINCT FROM 'ma-load-observer') AS active "
-                    "FROM pg_stat_activity WHERE datname = current_database() AND usename = current_user"
+                    """
+                    SELECT
+                        count(*) FILTER (
+                            WHERE application_name IS DISTINCT FROM 'ma-load-observer'
+                        ) AS total,
+                        count(*) FILTER (
+                            WHERE state = 'active'
+                              AND application_name IS DISTINCT FROM 'ma-load-observer'
+                        ) AS active
+                    FROM pg_stat_activity
+                    WHERE datname = current_database() AND usename = current_user
+                    """
                 )
                 peak_total = max(peak_total, int(row["total"] or 0))
                 peak_active = max(peak_active, int(row["active"] or 0))
@@ -153,7 +165,10 @@ async def main() -> None:
             "peak_observed_backend_connections": peak_total,
             "peak_observed_active_backend_connections": peak_active,
             "peak_connection_capacity_percent": round(peak_total * 100 / pool_cap, 2),
-            "measurement_note": "pg_stat_activity sampling every 20ms; connection footprint proxy, not exact SQLAlchemy checked-out count",
+            "measurement_note": (
+                "pg_stat_activity sampled every 20ms; connection footprint proxy, "
+                "not exact SQLAlchemy checked-out count"
+            ),
         },
     }
     print(json.dumps(report, indent=2, sort_keys=True))
