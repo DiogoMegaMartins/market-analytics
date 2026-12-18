@@ -65,20 +65,36 @@ def test_parses_duration_instant_dimensions_and_units():
 
 
 def test_rejects_doctype_and_entity_declarations():
-    assert_raises(xbrl_instance.SECXBRLParseError, "DTD and entity", lambda: xbrl_instance.parse_xbrl_instance(b'<!DOCTYPE x [<!ENTITY x "boom">]><xbrl/>')
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "DTD and entity",
+        lambda: xbrl_instance.parse_xbrl_instance(b'<!DOCTYPE x [<!ENTITY x "boom">]><xbrl/>'),
+    )
 
 
 def test_rejects_oversized_document():
-    assert_raises(xbrl_instance.SECXBRLParseError, "size limit", lambda: xbrl_instance.parse_xbrl_instance(b"<xbrl/>", max_bytes=3)
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "size limit",
+        lambda: xbrl_instance.parse_xbrl_instance(b"<xbrl/>", max_bytes=3),
+    )
 
 
 def test_rejects_unknown_context_reference():
     xml = b'<xbrl><us-gaap:Revenue contextRef="missing">12</us-gaap:Revenue></xbrl>'
-    assert_raises(xbrl_instance.SECXBRLParseError, "unknown context", lambda: xbrl_instance.parse_xbrl_instance(xml)
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "unknown context",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
 
 
 def test_rejects_invalid_period():
     xml = b"""<xbrl><context id="bad"><entity><identifier scheme="x">1</identifier></entity>
     <period><startDate>2024-12-31</startDate><endDate>2024-01-01</endDate></period>
     </context></xbrl>"""
-    assert_raises(xbrl_instance.SECXBRLParseError, "starts after", lambda: xbrl_instance.parse_xbrl_instance(xml)
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "starts after",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
