@@ -112,12 +112,12 @@ def test_rejects_non_xbrl_xml_root():
 
 
 def test_rejects_unbound_prefix_in_dimension_qname():
-    xml = b"""<xbrli:xbrl xmlns:xbrli=\"http://www.xbrl.org/2003/instance\"
-    xmlns:xbrldi=\"http://xbrl.org/2006/xbrldi\">
-    <xbrli:context id=\"bad\"><xbrli:entity><xbrli:identifier scheme=\"x\">1</xbrli:identifier>
-    <xbrli:segment><xbrldi:explicitMember dimension=\"missing:Axis\">missing:Member</xbrldi:explicitMember>
+    xml = b"""<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance"
+    xmlns:xbrldi="http://xbrl.org/2006/xbrldi">
+    <xbrli:context id="bad"><xbrli:entity><xbrli:identifier scheme="x">1</xbrli:identifier>
+    <xbrli:segment><xbrldi:explicitMember dimension="missing:Axis">missing:Member</xbrldi:explicitMember>
     </xbrli:segment></xbrli:entity><xbrli:period><xbrli:instant>2024-12-31</xbrli:instant>
-    </xbrli:period></xbrli:context></xbrli:xbrl>\"\"\"
+    </xbrli:period></xbrli:context></xbrli:xbrl>"""
     assert_raises(
         xbrl_instance.SECXBRLParseError,
         "Unbound or invalid QName",
