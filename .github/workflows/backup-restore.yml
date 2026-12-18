@@ -9,6 +9,7 @@ on:
       - "scripts/pg-uri-to-env.py"
       - "scripts/test-backup-restore.sh"
       - ".github/workflows/backup-restore.yml"
+      - "docs/operations/postgresql-backup-restore-drill.md"
   push:
     branches: [develop, main]
     paths:
@@ -17,6 +18,7 @@ on:
       - "scripts/pg-uri-to-env.py"
       - "scripts/test-backup-restore.sh"
       - ".github/workflows/backup-restore.yml"
+      - "docs/operations/postgresql-backup-restore-drill.md"
   workflow_dispatch:
 
 permissions:
