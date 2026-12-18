@@ -1,4 +1,4 @@
-import app.providers.sec.xbrl_instance as xbrl_instance
+from app.providers.sec import xbrl_instance
 
 
 def assert_raises(exception_type, expected_text, operation):
