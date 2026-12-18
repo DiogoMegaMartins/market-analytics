@@ -20,7 +20,7 @@ XML = b"""<?xml version="1.0" encoding="UTF-8"?>
       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <context id="FY2024">
     <entity><identifier scheme="https://www.sec.gov/CIK">0000789019</identifier>
-      <segment><xbrldi:explicitMember dimension="{http://fasb.org/us-gaap/2024}StatementBusinessSegmentsAxis">us-gaap:CloudMember</xbrldi:explicitMember></segment>
+      <segment><xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">us-gaap:CloudMember</xbrldi:explicitMember></segment>
     </entity>
     <period><startDate>2023-07-01</startDate><endDate>2024-06-30</endDate></period>
   </context>
@@ -44,7 +44,7 @@ def test_parses_duration_instant_dimensions_and_units():
     duration = parsed.contexts[0]
     assert duration.period.start.isoformat() == "2023-07-01"
     assert duration.period.end.isoformat() == "2024-06-30"
-    assert duration.dimensions[0].axis == "us-gaap:StatementBusinessSegmentsAxis"
+    assert duration.dimensions[0].axis == "{http://fasb.org/us-gaap/2024}StatementBusinessSegmentsAxis"
     assert duration.dimensions[0].member == "{http://fasb.org/us-gaap/2024}CloudMember"
     assert duration.dimensions[0].kind == "EXPLICIT"
 
