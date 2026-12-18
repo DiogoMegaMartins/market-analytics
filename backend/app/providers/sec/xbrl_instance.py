@@ -4,9 +4,9 @@ This module deliberately does not fetch filings or persist records. It provides 
 bounded, deterministic parser that can be tested with synthetic filing fixtures.
 Inline XBRL HTML and SEC Company Facts JSON are separate input formats.
 """
-from __future__ import annotations
+from __future__ import annotations  # noqa: I001
 
-from xml.etree import ElementTree as ET  # noqa: I001
+from xml.etree import ElementTree as ET
 from dataclasses import dataclass
 from datetime import date
 
