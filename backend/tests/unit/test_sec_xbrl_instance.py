@@ -31,7 +31,7 @@ XML = b"""<?xml version="1.0" encoding="UTF-8"?>
 
 
 def test_parses_duration_instant_dimensions_and_units():
-    parsed = xbrl_instance.xbrl_instance.parse_xbrl_instance(XML)
+    parsed = xbrl_instance.parse_xbrl_instance(XML)
 
     assert len(parsed.contexts) == 2
     duration = parsed.contexts[0]
@@ -60,7 +60,7 @@ def test_parses_duration_instant_dimensions_and_units():
 
 
 def test_rejects_doctype_and_entity_declarations():
-    with pytest.raises(xbrl_instance.xbrl_instance.SECXBRLParseError, match="DTD and entity"):
+    with pytest.raises(xbrl_instance.SECXBRLParseError, match="DTD and entity"):
         xbrl_instance.parse_xbrl_instance(b'<!DOCTYPE x [<!ENTITY x "boom">]><xbrl/>')
 
 
