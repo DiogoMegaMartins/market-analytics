@@ -9,7 +9,7 @@ from __future__ import annotations
 import dataclasses
 import datetime
 import re
-import xml.etree.ElementTree as ET
+import xml.etree.ElementTree
 
 
 DEFAULT_MAX_BYTES = 50 * 1024 * 1024
@@ -74,11 +74,11 @@ def _local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
-def _child(parent: ET.Element, name: str) -> ET.Element | None:
+def _child(parent: xml.etree.ElementTree.Element, name: str) -> xml.etree.ElementTree.Element | None:
     return next((node for node in parent if _local_name(node.tag) == name), None)
 
 
-def _required_text(node: ET.Element | None, label: str) -> str:
+def _required_text(node: xml.etree.ElementTree.Element | None, label: str) -> str:
     value = "".join(node.itertext()).strip() if node is not None else ""
     if not value:
         raise SECXBRLParseError(f"Missing {label}")
@@ -92,7 +92,7 @@ def _parse_date(value: str, label: str) -> datetime.date:
         raise SECXBRLParseError(f"Invalid {label}: {value!r}") from exc
 
 
-def _parse_context(node: ET.Element) -> XBRLContext:
+def _parse_context(node: xml.etree.ElementTree.Element) -> XBRLContext:
     context_id = node.attrib.get("id", "").strip()
     if not context_id:
         raise SECXBRLParseError("Context has no id")
@@ -139,7 +139,7 @@ def _parse_context(node: ET.Element) -> XBRLContext:
                 typed_value = next(iter(member), None)
                 dimensions.append(XBRLDimension(
                     axis=member.attrib.get("dimension", ""),
-                    member=ET.tostring(typed_value, encoding="unicode") if typed_value is not None else "",
+                    member=xml.etree.ElementTree.tostring(typed_value, encoding="unicode") if typed_value is not None else "",
                     kind="TYPED",
                     location=location,
                 ))
@@ -148,13 +148,13 @@ def _parse_context(node: ET.Element) -> XBRLContext:
     return XBRLContext(context_id, scheme, entity_id, period, tuple(dimensions))
 
 
-def _measures(node: ET.Element | None) -> tuple[str, ...]:
+def _measures(node: xml.etree.ElementTree.Element | None) -> tuple[str, ...]:
     if node is None:
         return ()
     return tuple("".join(item.itertext()).strip() for item in node if _local_name(item.tag) == "measure")
 
 
-def _parse_unit(node: ET.Element) -> XBRLUnit:
+def _parse_unit(node: xml.etree.ElementTree.Element) -> XBRLUnit:
     unit_id = node.attrib.get("id", "").strip()
     if not unit_id:
         raise SECXBRLParseError("Unit has no id")
@@ -182,8 +182,8 @@ def parse_xbrl_instance(xml_bytes: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES)
     if _FORBIDDEN_DECLARATION.search(xml_bytes):
         raise SECXBRLParseError("DTD and entity declarations are not accepted")
     try:
-        root = ET.fromstring(xml_bytes)
-    except ET.ParseError as exc:
+        root = xml.etree.ElementTree.fromstring(xml_bytes)
+    except xml.etree.ElementTree.ParseError as exc:
         raise SECXBRLParseError("Malformed XBRL XML document") from exc
 
     contexts: dict[str, XBRLContext] = {}
