@@ -132,5 +132,42 @@ async def test_worker_processes_job_and_writes_system_audit_events(monkeypatch):
         assert notification_rows[0].delivered_at is not None
         assert alert_actor is None
         assert thesis_actor is None
+
+        # A newer run with no calculated metrics must not generate a threshold
+        # alert, material-change alert, or notification.
+        uncalculated_run_id = uuid4()
+        async with engine.begin() as connection:
+            await connection.execute(
+                text("INSERT INTO financial_metric_runs "
+                     "(id, company_id, fiscal_year, resolution_policy, as_known_at, "
+                     "engine_version, status, created_at) "
+                     "VALUES (:id, :company, 2025, 'LATEST_AVAILABLE', NULL, 'test-v1', 'COMPLETED', now())"),
+                {"id": uncalculated_run_id, "company": company_id},
+            )
+            await connection.execute(
+                text("INSERT INTO financial_metric_results "
+                     "(id, run_id, company_id, fiscal_year, metric_id, value, unit, status, reason) "
+                     "VALUES (:id, :run, :company, 2025, :metric, NULL, 'USD', 'NOT_CALCULATED', 'missing source')"),
+                {"id": uuid4(), "run": uncalculated_run_id, "company": company_id, "metric": metric_id},
+            )
+        async with sessions() as session, session.begin():
+            uncalculated_job_id = await enqueue_monitoring_job(
+                session, company_id=company_id, thesis_id=thesis_id,
+                version_id=version_id, metric_run_id=uncalculated_run_id,
+                requested_by_user_id=user_id, idempotency_key="worker-uncalculated-metrics",
+            )
+        assert uncalculated_job_id is not None
+        assert await worker.process_one_job(worker_id="worker-uncalculated", lease_seconds=1)
+        assert not await process_one_notification(worker_id="worker-uncalculated")
+        async with sessions() as session:
+            assert await session.scalar(text(
+                "SELECT count(*) FROM investment_thesis_alerts WHERE thesis_id = :id"
+            ), {"id": thesis_id}) == 1
+            assert await session.scalar(text(
+                "SELECT count(*) FROM thesis_notification_outbox WHERE thesis_id = :id"
+            ), {"id": thesis_id}) == 1
+            assert await session.scalar(text(
+                "SELECT status FROM thesis_monitoring_jobs WHERE id = :id"
+            ), {"id": uncalculated_job_id}) == "COMPLETED"
     finally:
         await engine.dispose()

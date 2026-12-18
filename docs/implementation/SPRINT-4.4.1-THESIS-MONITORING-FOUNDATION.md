@@ -78,3 +78,12 @@ The worker and on-demand monitoring path persist in-app receipts alongside new a
 - Prometheus exposes fixed-cardinality outbox state, oldest-ready age and expired-lease metrics. No tenant/user identifiers are emitted.
 - External email/SMS/push providers remain intentionally unsupported and disabled. SENT means delivered to the internal inbox only.
 - Added PostgreSQL coverage for enqueue idempotency, role/tenant scoping, retry and delivery, plus worker dispatch.
+
+
+## Periodic reconciliation and operations handoff
+
+- Extended the tenant-scoped reconciliation CLI with `--all-pages`, a hard per-page limit (1–500), and a hard invocation cap (1–1000 pages).
+- Each page commits independently and the CLI pins the selected metric run across all pages, so a new ingestion during a long scan cannot mix run IDs.
+- The JSON result reports completion and the next thesis cursor. An external scheduler must persist the cursor per company and resume with the same metric-run ID when the page cap is reached.
+- Added a Kubernetes example for one worker Deployment and one per-company CronJob. Both are deliberately disabled by default (`replicas: 0`, `suspend: true)); image, company ID and runtime Secret must be supplied by an operator.
+- No production resources were applied, no production database was migrated, and no worker or scheduler was activated.
