@@ -81,7 +81,7 @@ def test_rejects_oversized_document():
 
 
 def test_rejects_unknown_context_reference():
-    xml = b'<xbrl><us-gaap:Revenue contextRef="missing">12</us-gaap:Revenue></xbrl>'
+    xml = b'<xbrl xmlns:us-gaap="urn:us-gaap"><us-gaap:Revenue contextRef="missing">12</us-gaap:Revenue></xbrl>'
     assert_raises(
         xbrl_instance.SECXBRLParseError,
         "unknown context",
