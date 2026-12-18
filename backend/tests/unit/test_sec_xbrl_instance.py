@@ -31,18 +31,18 @@ XML = b"""<?xml version="1.0" encoding="UTF-8"?>
 
 
 def test_parses_duration_instant_dimensions_and_units():
-    parsed = xbrl_instance.parse_xbrl_instance(XML)
+    parsed = xbrl_instance.xbrl_instance.parse_xbrl_instance(XML)
 
     assert len(parsed.contexts) == 2
     duration = parsed.contexts[0]
     assert duration.period.start == datetime.date(2023, 7, 1)
-    assert duration.period.end == date(2024, 6, 30)
+    assert duration.period.end == datetime.date(2024, 6, 30)
     assert duration.dimensions[0].axis == "us-gaap:StatementBusinessSegmentsAxis"
     assert duration.dimensions[0].member == "us-gaap:CloudMember"
     assert duration.dimensions[0].kind == "EXPLICIT"
 
     instant = parsed.contexts[1]
-    assert instant.period.instant == date(2024, 6, 30)
+    assert instant.period.instant == datetime.date(2024, 6, 30)
     assert instant.dimensions[0].kind == "TYPED"
     assert "Cloud" in instant.dimensions[0].member
 
@@ -60,24 +60,24 @@ def test_parses_duration_instant_dimensions_and_units():
 
 
 def test_rejects_doctype_and_entity_declarations():
-    with pytest.raises(xbrl_instance.SECXBRLParseError, match="DTD and entity"):
-        parse_xbrl_instance(b'<!DOCTYPE x [<!ENTITY x "boom">]><xbrl/>')
+    with pytest.raises(xbrl_instance.xbrl_instance.SECXBRLParseError, match="DTD and entity"):
+        xbrl_instance.parse_xbrl_instance(b'<!DOCTYPE x [<!ENTITY x "boom">]><xbrl/>')
 
 
 def test_rejects_oversized_document():
-    with pytest.raises(SECXBRLParseError, match="size limit"):
-        parse_xbrl_instance(b"<xbrl/>", max_bytes=3)
+    with pytest.raises(xbrl_instance.SECXBRLParseError, match="size limit"):
+        xbrl_instance.parse_xbrl_instance(b"<xbrl/>", max_bytes=3)
 
 
 def test_rejects_unknown_context_reference():
     xml = b'<xbrl><us-gaap:Revenue contextRef="missing">12</us-gaap:Revenue></xbrl>'
-    with pytest.raises(SECXBRLParseError, match="unknown context"):
-        parse_xbrl_instance(xml)
+    with pytest.raises(xbrl_instance.SECXBRLParseError, match="unknown context"):
+        xbrl_instance.parse_xbrl_instance(xml)
 
 
 def test_rejects_invalid_period():
     xml = b"""<xbrl><context id="bad"><entity><identifier scheme="x">1</identifier></entity>
     <period><startDate>2024-12-31</startDate><endDate>2024-01-01</endDate></period>
     </context></xbrl>"""
-    with pytest.raises(SECXBRLParseError, match="starts after"):
-        parse_xbrl_instance(xml)
+    with pytest.raises(xbrl_instance.SECXBRLParseError, match="starts after"):
+        xbrl_instance.parse_xbrl_instance(xml)
