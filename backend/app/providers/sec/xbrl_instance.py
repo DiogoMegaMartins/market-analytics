@@ -23,12 +23,12 @@ class SECXBRLParseError(ValueError):
 
 @dataclasses.dataclass(frozen=True)
 class XBRLPeriod:
-    start: datetime.datetime.date | None
-    end: date | None
-    instant: date | None
+    start: datetime.date | None
+    end: datetime.date | None
+    instant: datetime.date | None
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class XBRLDimension:
     axis: str
     member: str
@@ -36,7 +36,7 @@ class XBRLDimension:
     location: str  # segment or scenario
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class XBRLContext:
     context_id: str
     entity_scheme: str
@@ -45,7 +45,7 @@ class XBRLContext:
     dimensions: tuple[XBRLDimension, ...]
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class XBRLUnit:
     unit_id: str
     measures: tuple[str, ...]
@@ -53,7 +53,7 @@ class XBRLUnit:
     denominator: tuple[str, ...] = ()
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class XBRLFact:
     concept: str
     context_id: str
@@ -64,7 +64,7 @@ class XBRLFact:
     is_nil: bool
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class XBRLInstance:
     contexts: tuple[XBRLContext, ...]
     units: tuple[XBRLUnit, ...]
