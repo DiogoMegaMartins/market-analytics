@@ -6,12 +6,11 @@ Inline XBRL HTML and SEC Company Facts JSON are separate input formats.
 """
 from __future__ import annotations
 
+import re
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, InvalidOperation
-import re
 from typing import Final
-import xml.etree.ElementTree as ET
 
 
 DEFAULT_MAX_BYTES: Final[int] = 50 * 1024 * 1024
