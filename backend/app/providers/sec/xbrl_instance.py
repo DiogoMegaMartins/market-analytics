@@ -6,14 +6,14 @@ Inline XBRL HTML and SEC Company Facts JSON are separate input formats.
 """
 from __future__ import annotations
 
+import dataclasses
+import datetime
 import re
+import typing
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
-from datetime import date
-from typing import Final
 
 
-DEFAULT_MAX_BYTES: Final[int] = 50 * 1024 * 1024
+DEFAULT_MAX_BYTES: typing.Final[int] = 50 * 1024 * 1024
 _FORBIDDEN_DECLARATION = re.compile(br"<!\s*(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
 
 
@@ -21,9 +21,9 @@ class SECXBRLParseError(ValueError):
     """Raised when an XBRL instance is malformed, unsafe, or internally inconsistent."""
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class XBRLPeriod:
-    start: date | None
+    start: datetime.datetime.date | None
     end: date | None
     instant: date | None
 
@@ -86,9 +86,9 @@ def _required_text(node: ET.Element | None, label: str) -> str:
     return value
 
 
-def _parse_date(value: str, label: str) -> date:
+def _parse_date(value: str, label: str) -> datetime.date:
     try:
-        return date.fromisoformat(value)
+        return datetime.date.fromisoformat(value)
     except ValueError as exc:
         raise SECXBRLParseError(f"Invalid {label}: {value!r}") from exc
 
