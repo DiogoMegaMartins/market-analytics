@@ -4,7 +4,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import statistics
 import sys
 import time
 from urllib.parse import unquote, urlsplit
