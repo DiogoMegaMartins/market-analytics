@@ -46,6 +46,16 @@ async def main() -> None:
     ):
         raise SystemExit("Refusing load probe against a non-loopback TEST_DATABASE_URL")
 
+    app_db = urlsplit(required("DATABASE_URL"))
+    if (
+        app_db.scheme not in {"postgresql+asyncpg", "postgresql", "postgres"}
+        or app_db.hostname not in LOOPBACK
+        or app_db.hostname != db.hostname
+        or (app_db.port or 5432) != (db.port or 5432)
+        or app_db.path != db.path
+    ):
+        raise SystemExit("DATABASE_URL must target the same loopback test database")
+
     concurrency = int(os.getenv("MA_LOAD_TEST_CONCURRENCY", "5"))
     request_count = int(os.getenv("MA_LOAD_TEST_REQUESTS", "60"))
     pool_size = int(os.getenv("DATABASE_POOL_SIZE", "5"))
