@@ -9,11 +9,10 @@ from __future__ import annotations
 import dataclasses
 import datetime
 import re
-import typing
 import xml.etree.ElementTree as ET
 
 
-DEFAULT_MAX_BYTES: typing.Final[int] = 50 * 1024 * 1024
+DEFAULT_MAX_BYTES = 50 * 1024 * 1024
 _FORBIDDEN_DECLARATION = re.compile(br"<!\s*(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
 
 
