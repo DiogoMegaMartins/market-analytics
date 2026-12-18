@@ -97,3 +97,29 @@ def test_notification_outbox_model_is_durable_and_registered():
             "lease_expires_at", "last_error", "sent_at"}.issubset(table.columns.keys())
     assert any(index.name == "ix_thesis_notification_outbox_queue" for index in table.indexes)
     assert any(index.name == "ix_thesis_notification_outbox_expired_lease" for index in table.indexes)
+
+
+def test_uncalculated_metric_never_becomes_a_threshold_breach():
+    from app.services.thesis.evaluation import evaluate_thesis_assumptions
+
+    result = evaluate_thesis_assumptions(
+        assumptions=[{
+            "assumption_id": "growth",
+            "description": "Revenue grows",
+            "metric_id": "revenue_growth",
+            "condition": "ABOVE",
+            "threshold": "100",
+            "unit": "USD",
+        }],
+        metrics=[{
+            "metric_id": "revenue_growth",
+            "value": None,
+            "unit": "USD",
+            "status": "NOT_CALCULATED",
+        }],
+        fiscal_year=2025,
+    )
+
+    assert result["overall_status"] == "INSUFFICIENT_DATA"
+    assert result["assumption_evaluations"][0]["status"] == "UNKNOWN"
+    assert result["assumption_evaluations"][0]["observed_value"] is None
