@@ -70,3 +70,60 @@ Implement **automated authenticated acceptance in CI** using disposable test-onl
 ## Conclusion
 
 The repository has a healthy automated engineering baseline on the audited commit: backend quality, PostgreSQL tests, migration round-trip, API health/readiness, frontend type-check/build, and container-image verification all passed. It is **not yet justified to label the platform beta-ready** because authenticated end-to-end acceptance and operational recovery/resilience exercises remain unverified. The next step should close the P1 acceptance gap before expanding product scope.
+
+
+---
+
+## Operational evidence addendum — 2026-12-18
+
+This addendum supersedes earlier gap statements where newer CI evidence exists. The original 2026-12-02 audit remains intact as a historical snapshot.
+
+### Current engineering and acceptance evidence
+
+- PR #105 refreshed `docs/testing/acceptance-testing.md` to document the authenticated Playwright browser journey already present in CI.
+- The source PR's CI and Security checks passed. The authenticated API acceptance, authenticated browser E2E, general browser E2E, backend/PostgreSQL and container verification jobs all passed in CI run #726 for the then-current main baseline.
+- PR #106 added `docs/operations/postgresql-backup-restore-drill.md` and made that drill run when its evidence guide changes.
+- PR #107 added a hard-bounded authenticated API load probe, loopback/test-environment guards, and corrected the ambiguous Playwright exact-text assertions. Its CI and Security checks passed before merge to `develop`.
+- Post-merge CI for the latest `develop` revision is being rechecked; see the linked Actions run before treating the branch promotion as complete.
+
+### Backup/restore drill evidence
+
+The PostgreSQL 16.16 disposable CI drill passed in workflow run [#10](https://github.com/DiogoMegaMartins/market-analytics/actions/runs/50328907680), and the post-merge develop run [#11](https://github.com/DiogoMegaMartins/market-analytics/actions/runs/50329483401) also passed.
+
+The first detailed run verified a custom-format archive, manifest fields, SHA-256, `pg_restore --list`, destructive restore into the dedicated loopback target, exact recovery of all three synthetic fixture rows, and removal of the stale target row. On that tiny fixture, the backup command took approximately 1.14 seconds and the restore command approximately 0.031 seconds; all fixture rows were recovered.
+
+These timings and zero observed fixture data loss are correctness observations for a three-row CI database only. They are not production RTO/RPO commitments. The CI drill did not test age encryption, remote object storage, object lock, off-site replication, key rotation/custody, or recovery-key availability. Those hosting-specific controls remain outstanding.
+
+### Internal alert delivery evidence
+
+The PostgreSQL integration test `backend/tests/integration/test_thesis_alert_notifications_postgres.py` exercises synthetic alerts using disposable PostgreSQL data. It covers idempotent enqueue, owner/admin eligibility, retry, lease recovery, atomic in-app receipt creation, `SENT` state and cross-company rejection. Backend/PostgreSQL run #726 completed with 379 passed and the integration-skip guard passed.
+
+This validates the internal inbox delivery path only. External email, SMS, push and webhook providers are not implemented or enabled and were not contacted.
+
+### Bounded API load baseline
+
+The new authenticated probe ran in CI run [#737](https://github.com/DiogoMegaMartins/market-analytics/actions/runs/50330225576) against the ephemeral PostgreSQL service, using a synthetic CI identity and authenticated `GET /auth/me`:
+
+| Measurement | Result |
+|---|---:|
+| Concurrency | 5 |
+| Requests | 60 |
+| Successful HTTP 200 | 60 |
+| Error rate | 0% |
+| p50 latency | 8.54 ms |
+| p95 latency | 19.08 ms |
+| p99 latency | 21.55 ms |
+| Throughput | 515.61 requests/second |
+| Configured pool capacity | 15 |
+| Peak observed backend connections | 6 (40% of configured capacity) |
+| Peak observed active backend connections | 1 |
+
+Pool figures are sampled from `pg_stat_activity` every 20 ms and are a backend-connection-footprint proxy, not exact SQLAlchemy checked-out connection telemetry. This is a bounded CI smoke-load baseline, not a production capacity test or SLO.
+
+### Remaining beta-readiness blockers
+
+- Controlled live SEC Company Facts imports have not yet been reconciled against filing-backed references for accession, taxonomy tag, context, unit, period, accounting scope, cash flow and CAPEX. Existing fixture tests and orchestration code do not prove this operational exercise.
+- Hosting-specific encrypted backup storage, retention, object lock, off-site replication and key recovery remain unverified.
+- No production deployment, production database migration, worker/scheduler activation, external notification delivery or production load test has been performed or authorized.
+
+**Conclusion:** the internal alert path, disposable backup/restore correctness and bounded CI API load probe now have reproducible evidence. The platform is not declared beta-ready while live SEC reconciliation and hosting-specific recovery controls remain unverified.
