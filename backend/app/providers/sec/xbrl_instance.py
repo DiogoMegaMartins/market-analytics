@@ -6,7 +6,7 @@ Inline XBRL HTML and SEC Company Facts JSON are separate input formats.
 """
 from __future__ import annotations
 
-from xml.etree import ElementTree as ET
+from xml.etree import ElementTree as ET  # noqa: I001
 from dataclasses import dataclass
 from datetime import date
 
