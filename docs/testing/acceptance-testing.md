@@ -38,7 +38,7 @@ The CI provisioning script creates a fresh PostgreSQL-only analyst and two synth
 
 ## CI coverage
 
-The GitHub Actions workflow provisions PostgreSQL 16, applies Alembic migrations, runs the backend suite with `TEST_DATABASE_URL`, checks the migration revision, performs API health smoke tests, and builds the frontend and container images. The PostgreSQL integration tests include membership isolation, role authorization, and immutable audit-event constraints.
+The GitHub Actions workflow provisions PostgreSQL 16, applies Alembic migrations, runs the backend suite with `TEST_DATABASE_URL`, checks the migration revision, performs API health smoke tests, and builds/verifies container images. The PostgreSQL integration tests include membership isolation, role authorization, and immutable audit-event constraints. The workflow also has separate authenticated API acceptance and Playwright browser E2E jobs; their execution is conditional on the workflow event and job conditions, so inspect the individual run rather than assuming every run executes every job.
 
 A successful CI run is not a substitute for a restore drill, external alert-delivery test, load test, or deployment review in the target hosting environment. Record the tested commit, database version, migration revision, backup/restore duration, and observed RTO/RPO for each operational exercise.
 
@@ -59,4 +59,4 @@ The job starts the API and a production-mode Next.js server, then runs:
 
 Set `REQUIRE_AUTH_ACCEPTANCE=true` to make missing test credentials or company identifiers fatal rather than silently skipping authenticated checks. All test data is confined to the ephemeral PostgreSQL service; no Neon, Oracle, or production database is contacted.
 
-This is authenticated API + frontend HTTP acceptance. It is not yet a browser automation test of interactive UI behaviour.
+This is authenticated API + frontend HTTP acceptance. Interactive browser behaviour is covered separately by the `authenticated-browser-e2e` Playwright job and `frontend/tests/e2e/authenticated-portfolio.spec.ts`. That browser journey signs in with disposable CI credentials, opens the portfolio workspace, creates a portfolio, records a deposit, and verifies the ledger status and balance. The job must be reported as passed in the specific Actions run before claiming that browser acceptance was exercised.
