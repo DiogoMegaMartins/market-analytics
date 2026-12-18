@@ -40,14 +40,14 @@ def test_parses_duration_instant_dimensions_and_units():
 
     assert len(parsed.contexts) == 2
     duration = parsed.contexts[0]
-    assert duration.period.start == "2023-07-01"
-    assert duration.period.end == "2024-06-30"
+    assert duration.period.start.isoformat() == "2023-07-01"
+    assert duration.period.end.isoformat() == "2024-06-30"
     assert duration.dimensions[0].axis == "us-gaap:StatementBusinessSegmentsAxis"
     assert duration.dimensions[0].member == "us-gaap:CloudMember"
     assert duration.dimensions[0].kind == "EXPLICIT"
 
     instant = parsed.contexts[1]
-    assert instant.period.instant == "2024-06-30"
+    assert instant.period.instant.isoformat() == "2024-06-30"
     assert instant.dimensions[0].kind == "TYPED"
     assert "Cloud" in instant.dimensions[0].member
 
