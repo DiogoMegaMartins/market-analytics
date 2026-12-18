@@ -542,7 +542,12 @@ jobs:
           MA_LOAD_TEST_ALLOW: "YES"
           MA_LOAD_TEST_CONCURRENCY: "5"
           MA_LOAD_TEST_REQUESTS: "60"
-        run: python backend/scripts/bounded_api_load_test.py
+        run: |
+          set -Eeuo pipefail
+          set -a
+          source "$MA_ACCEPTANCE_CREDENTIAL_FILE"
+          set +a
+          python backend/scripts/bounded_api_load_test.py
 
 
   authenticated-browser-e2e:
