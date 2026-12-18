@@ -473,6 +473,8 @@ jobs:
       API_BASE_URL: http://127.0.0.1:8000/api/v1
       FRONTEND_BASE_URL: http://127.0.0.1:3000
       REQUIRE_AUTH_ACCEPTANCE: "true"
+      DATABASE_POOL_SIZE: "5"
+      DATABASE_MAX_OVERFLOW: "10"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -534,6 +536,13 @@ jobs:
           source "$MA_ACCEPTANCE_CREDENTIAL_FILE"
           set +a
           bash ./scripts/acceptance-test.sh
+
+      - name: Run bounded authenticated API load probe
+        env:
+          MA_LOAD_TEST_ALLOW: "YES"
+          MA_LOAD_TEST_CONCURRENCY: "5"
+          MA_LOAD_TEST_REQUESTS: "60"
+        run: python backend/scripts/bounded_api_load_test.py
 
 
   authenticated-browser-e2e:
