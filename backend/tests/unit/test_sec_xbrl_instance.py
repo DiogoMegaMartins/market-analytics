@@ -1,8 +1,8 @@
-from datetime import date
+import datetime
 
 import pytest
 
-from app.providers.sec.xbrl_instance import SECXBRLParseError, parse_xbrl_instance
+import app.providers.sec.xbrl_instance as xbrl_instance
 
 
 XML = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -31,11 +31,11 @@ XML = b"""<?xml version="1.0" encoding="UTF-8"?>
 
 
 def test_parses_duration_instant_dimensions_and_units():
-    parsed = parse_xbrl_instance(XML)
+    parsed = xbrl_instance.parse_xbrl_instance(XML)
 
     assert len(parsed.contexts) == 2
     duration = parsed.contexts[0]
-    assert duration.period.start == date(2023, 7, 1)
+    assert duration.period.start == datetime.date(2023, 7, 1)
     assert duration.period.end == date(2024, 6, 30)
     assert duration.dimensions[0].axis == "us-gaap:StatementBusinessSegmentsAxis"
     assert duration.dimensions[0].member == "us-gaap:CloudMember"
@@ -60,7 +60,7 @@ def test_parses_duration_instant_dimensions_and_units():
 
 
 def test_rejects_doctype_and_entity_declarations():
-    with pytest.raises(SECXBRLParseError, match="DTD and entity"):
+    with pytest.raises(xbrl_instance.SECXBRLParseError, match="DTD and entity"):
         parse_xbrl_instance(b'<!DOCTYPE x [<!ENTITY x "boom">]><xbrl/>')
 
 
