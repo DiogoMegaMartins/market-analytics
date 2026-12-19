@@ -6,12 +6,14 @@ Inline XBRL HTML and SEC Company Facts JSON are separate input formats.
 """
 from __future__ import annotations  # noqa: I001
 
-from xml.etree import ElementTree as ET
 from dataclasses import dataclass
 from datetime import date
+from io import BytesIO
+from xml.etree import ElementTree as ET
 
 
 DEFAULT_MAX_BYTES = 50 * 1024 * 1024
+XBRLI_NAMESPACE = "http://www.xbrl.org/2003/instance"
 _FORBIDDEN_DECLARATIONS = (b"<!DOCTYPE", b"<!ENTITY")
 
 
@@ -53,7 +55,7 @@ class XBRLUnit:
 
 @dataclass(frozen=True)
 class XBRLFact:
-    concept: str
+    concept: str  # Expanded QName: {namespace-uri}local-name
     context_id: str
     unit_id: str | None
     value: str | None
@@ -91,7 +93,26 @@ def _parse_date(value: str, label: str) -> date:
         raise SECXBRLParseError(f"Invalid {label}: {value!r}") from exc
 
 
-def _parse_context(node: ET.Element) -> XBRLContext:
+def _expanded_qname(value: str, namespaces: dict[str, str], label: str) -> str:
+    """Resolve an XML QName-valued string into its namespace-stable Clark form."""
+    lexical = value.strip()
+    if not lexical:
+        raise SECXBRLParseError(f"Missing {label}")
+    if lexical.startswith("{") and "}" in lexical:
+        return lexical
+    if ":" in lexical:
+        prefix, local = lexical.split(":", 1)
+        namespace = namespaces.get(prefix)
+        if not namespace or not local:
+            raise SECXBRLParseError(f"Unbound or invalid QName for {label}: {lexical!r}")
+        return f"{{{namespace}}}{local}"
+    if not lexical:
+        raise SECXBRLParseError(f"Missing {label}")
+    default_namespace = namespaces.get("")
+    return f"{{{default_namespace}}}{lexical}" if default_namespace else lexical
+
+
+def _parse_context(node: ET.Element, namespaces: dict[str, str]) -> XBRLContext:
     context_id = node.attrib.get("id", "").strip()
     if not context_id:
         raise SECXBRLParseError("Context has no id")
@@ -128,45 +149,42 @@ def _parse_context(node: ET.Element) -> XBRLContext:
         for member in container:
             kind = _local_name(member.tag)
             if kind == "explicitMember":
-                dimensions.append(XBRLDimension(
-                    axis=member.attrib.get("dimension", ""),
-                    member="".join(member.itertext()).strip(),
-                    kind="EXPLICIT",
-                    location=location,
-                ))
+                axis = _expanded_qname(member.attrib.get("dimension", ""), namespaces, "dimension axis")
+                member_qname = _expanded_qname("".join(member.itertext()), namespaces, "dimension member")
+                dimensions.append(XBRLDimension(axis, member_qname, "EXPLICIT", location))
             elif kind == "typedMember":
+                axis = _expanded_qname(member.attrib.get("dimension", ""), namespaces, "dimension axis")
                 typed_value = next(iter(member), None)
-                dimensions.append(XBRLDimension(
-                    axis=member.attrib.get("dimension", ""),
-                    member=ET.tostring(typed_value, encoding="unicode") if typed_value is not None else "",
-                    kind="TYPED",
-                    location=location,
-                ))
-    if any(not item.axis or not item.member for item in dimensions):
-        raise SECXBRLParseError(f"Context {context_id!r} has an incomplete dimension")
+                typed_xml = ET.tostring(typed_value, encoding="unicode") if typed_value is not None else ""
+                if not typed_xml:
+                    raise SECXBRLParseError(f"Context {context_id!r} has an empty typed dimension")
+                dimensions.append(XBRLDimension(axis, typed_xml, "TYPED", location))
     return XBRLContext(context_id, scheme, entity_id, period, tuple(dimensions))
 
 
-def _measures(node: ET.Element | None) -> tuple[str, ...]:
+def _measures(node: ET.Element | None, namespaces: dict[str, str]) -> tuple[str, ...]:
     if node is None:
         return ()
-    return tuple("".join(item.itertext()).strip() for item in node if _local_name(item.tag) == "measure")
+    return tuple(
+        _expanded_qname("".join(item.itertext()), namespaces, "unit measure")
+        for item in node if _local_name(item.tag) == "measure"
+    )
 
 
-def _parse_unit(node: ET.Element) -> XBRLUnit:
+def _parse_unit(node: ET.Element, namespaces: dict[str, str]) -> XBRLUnit:
     unit_id = node.attrib.get("id", "").strip()
     if not unit_id:
         raise SECXBRLParseError("Unit has no id")
     divide = _child(node, "divide")
     if divide is None:
-        measures = _measures(node)
+        measures = _measures(node, namespaces)
         if not measures:
             raise SECXBRLParseError(f"Unit {unit_id!r} has no measure")
         return XBRLUnit(unit_id, measures)
     numerator_node = _child(divide, "unitNumerator")
     denominator_node = _child(divide, "unitDenominator")
-    numerator = _measures(numerator_node)
-    denominator = _measures(denominator_node)
+    numerator = _measures(numerator_node, namespaces)
+    denominator = _measures(denominator_node, namespaces)
     if not numerator or not denominator:
         raise SECXBRLParseError(f"Unit {unit_id!r} has an incomplete divide")
     return XBRLUnit(unit_id, (), numerator, denominator)
@@ -181,30 +199,43 @@ def parse_xbrl_instance(xml_bytes: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES)
     if any(token in xml_bytes.upper() for token in _FORBIDDEN_DECLARATIONS):
         raise SECXBRLParseError("DTD and entity declarations are not accepted")
     try:
+        namespaces: dict[str, str] = {}
+        for event, item in ET.iterparse(BytesIO(xml_bytes), events=("start-ns",)):
+            if event == "start-ns":
+                prefix, namespace = item
+                previous = namespaces.get(prefix)
+                if previous is not None and previous != namespace:
+                    raise SECXBRLParseError(f"Namespace prefix is rebound: {prefix!r}")
+                namespaces[prefix] = namespace
         root = ET.fromstring(xml_bytes)
     except ET.ParseError as exc:
         raise SECXBRLParseError("Malformed XBRL XML document") from exc
+
+    if root.tag != f"{{{XBRLI_NAMESPACE}}}xbrl":
+        raise SECXBRLParseError("Document root is not an XBRL instance")
 
     contexts: dict[str, XBRLContext] = {}
     units: dict[str, XBRLUnit] = {}
     for node in root.iter():
         kind = _local_name(node.tag)
         if kind == "context":
-            context = _parse_context(node)
+            context = _parse_context(node, namespaces)
             if context.context_id in contexts:
                 raise SECXBRLParseError(f"Duplicate context id: {context.context_id}")
             contexts[context.context_id] = context
         elif kind == "unit":
-            unit = _parse_unit(node)
+            unit = _parse_unit(node, namespaces)
             if unit.unit_id in units:
                 raise SECXBRLParseError(f"Duplicate unit id: {unit.unit_id}")
             units[unit.unit_id] = unit
 
     facts: list[XBRLFact] = []
-    structural = {"xbrl", "context", "entity", "identifier", "period", "instant",
-                  "startDate", "endDate", "segment", "scenario", "explicitMember",
-                  "typedMember", "unit", "measure", "divide", "unitNumerator",
-                  "unitDenominator"}
+    structural = {
+        "xbrl", "context", "entity", "identifier", "period", "instant",
+        "startDate", "endDate", "segment", "scenario", "explicitMember",
+        "typedMember", "unit", "measure", "divide", "unitNumerator",
+        "unitDenominator",
+    }
     for node in root.iter():
         context_id = node.attrib.get("contextRef")
         if not context_id or _local_name(node.tag) in structural or list(node):
@@ -219,7 +250,7 @@ def parse_xbrl_instance(xml_bytes: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES)
             raise SECXBRLParseError("Fact has an invalid xsi:nil value")
         value = "".join(node.itertext()).strip() or None
         facts.append(XBRLFact(
-            concept=_local_name(node.tag),
+            concept=node.tag,
             context_id=context_id,
             unit_id=unit_id,
             value=value,

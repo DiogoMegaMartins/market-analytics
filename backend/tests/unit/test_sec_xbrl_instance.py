@@ -15,6 +15,8 @@ XML = b"""<?xml version="1.0" encoding="UTF-8"?>
       xmlns:us-gaap="http://fasb.org/us-gaap/2024"
       xmlns:dei="http://xbrl.sec.gov/dei/2024"
       xmlns:xbrldi="http://xbrl.org/2006/xbrldi"
+      xmlns:iso4217="http://www.xbrl.org/2003/iso4217"
+      xmlns:xbrli="http://www.xbrl.org/2003/instance"
       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <context id="FY2024">
     <entity><identifier scheme="https://www.sec.gov/CIK">0000789019</identifier>
@@ -42,8 +44,8 @@ def test_parses_duration_instant_dimensions_and_units():
     duration = parsed.contexts[0]
     assert duration.period.start.isoformat() == "2023-07-01"
     assert duration.period.end.isoformat() == "2024-06-30"
-    assert duration.dimensions[0].axis == "us-gaap:StatementBusinessSegmentsAxis"
-    assert duration.dimensions[0].member == "us-gaap:CloudMember"
+    assert duration.dimensions[0].axis == "{http://fasb.org/us-gaap/2024}StatementBusinessSegmentsAxis"
+    assert duration.dimensions[0].member == "{http://fasb.org/us-gaap/2024}CloudMember"
     assert duration.dimensions[0].kind == "EXPLICIT"
 
     instant = parsed.contexts[1]
@@ -52,12 +54,12 @@ def test_parses_duration_instant_dimensions_and_units():
     assert "Cloud" in instant.dimensions[0].member
 
     units = {unit.unit_id: unit for unit in parsed.units}
-    assert units["USD"].measures == ("iso4217:USD",)
-    assert units["USDPerShare"].numerator == ("iso4217:USD",)
-    assert units["USDPerShare"].denominator == ("xbrli:shares",)
+    assert units["USD"].measures == ("{http://www.xbrl.org/2003/iso4217}USD",)
+    assert units["USDPerShare"].numerator == ("{http://www.xbrl.org/2003/iso4217}USD",)
+    assert units["USDPerShare"].denominator == ("{http://www.xbrl.org/2003/instance}shares",)
 
     fact = parsed.facts[0]
-    assert fact.concept == "RevenueFromContractWithCustomerExcludingAssessedTax"
+    assert fact.concept == "{http://fasb.org/us-gaap/2024}RevenueFromContractWithCustomerExcludingAssessedTax"
     assert fact.context_id == "FY2024"
     assert fact.value == "245122000000"
     assert fact.decimals == "-6"
@@ -81,7 +83,7 @@ def test_rejects_oversized_document():
 
 
 def test_rejects_unknown_context_reference():
-    xml = b'<xbrl xmlns:us-gaap="urn:us-gaap"><us-gaap:Revenue contextRef="missing">12</us-gaap:Revenue></xbrl>'
+    xml = b'<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:us-gaap="urn:us-gaap"><us-gaap:Revenue contextRef="missing">12</us-gaap:Revenue></xbrli:xbrl>'
     assert_raises(
         xbrl_instance.SECXBRLParseError,
         "unknown context",
@@ -90,11 +92,34 @@ def test_rejects_unknown_context_reference():
 
 
 def test_rejects_invalid_period():
-    xml = b"""<xbrl><context id="bad"><entity><identifier scheme="x">1</identifier></entity>
+    xml = b"""<xbrl xmlns="http://www.xbrl.org/2003/instance"><context id="bad"><entity><identifier scheme="x">1</identifier></entity>
     <period><startDate>2024-12-31</startDate><endDate>2024-01-01</endDate></period>
     </context></xbrl>"""
     assert_raises(
         xbrl_instance.SECXBRLParseError,
         "starts after",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
+
+
+
+def test_rejects_non_xbrl_xml_root():
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "not an XBRL instance",
+        lambda: xbrl_instance.parse_xbrl_instance(b"<root/>"),
+    )
+
+
+def test_rejects_unbound_prefix_in_dimension_qname():
+    xml = b"""<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance"
+    xmlns:xbrldi="http://xbrl.org/2006/xbrldi">
+    <xbrli:context id="bad"><xbrli:entity><xbrli:identifier scheme="x">1</xbrli:identifier>
+    <xbrli:segment><xbrldi:explicitMember dimension="missing:Axis">missing:Member</xbrldi:explicitMember>
+    </xbrli:segment></xbrli:entity><xbrli:period><xbrli:instant>2024-12-31</xbrli:instant>
+    </xbrli:period></xbrli:context></xbrli:xbrl>"""
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "Unbound or invalid QName",
         lambda: xbrl_instance.parse_xbrl_instance(xml),
     )
