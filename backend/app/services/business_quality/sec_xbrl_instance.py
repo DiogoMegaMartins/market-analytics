@@ -43,7 +43,7 @@ def _index_xml_candidates(payload: dict[str, Any]) -> list[tuple[str, int | None
     directory = payload.get("directory")
     items = directory.get("item") if isinstance(directory, dict) else None
     if not isinstance(items, list):
-        raise ValueError("SEC filing index has an unexpected structure")
+        raise TypeError("SEC filing index has an unexpected structure")
 
     candidates: list[tuple[str, int | None]] = []
     for item in items:
