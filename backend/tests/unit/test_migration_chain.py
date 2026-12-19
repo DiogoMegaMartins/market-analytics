@@ -76,4 +76,3 @@ def test_thesis_history_triggers_follow_table_creation() -> None:
 def test_postgres_integration_suite_is_opt_in() -> None:
     integration = Path(__file__).parents[1] / "integration"
     assert any("TEST_DATABASE_URL" in path.read_text(encoding="utf-8") for path in integration.glob("*.py"))
-}
