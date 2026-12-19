@@ -127,3 +127,89 @@ async def test_xbrl_filing_persistence_is_immutable_and_document_scoped() -> Non
     finally:
         # Append-only rows intentionally remain until the disposable CI database is dropped.
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_transactional_service_persists_parser_output_idempotently() -> None:
+    from dataclasses import replace
+
+    from app.services.business_quality.sec_xbrl_instance import XBRLInstanceResolution
+    from app.services.financial_data.sec_xbrl_filing_persistence import (
+        SECXBRLFilingPersistenceService,
+        XBRLFilingPersistenceConflict,
+    )
+
+    engine = create_async_engine(DATABASE_URL)
+    factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    company_id = uuid4()
+    cik = "0000789019"
+    accession = "0000789019-24-000020"
+    xml = b"""<?xml version="1.0"?>
+    <xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance"
+      xmlns:xbrldi="http://xbrl.org/2006/xbrldi"
+      xmlns:us-gaap="http://fasb.org/us-gaap/2024"
+      xmlns:iso4217="http://www.xbrl.org/2003/iso4217">
+      <xbrli:context id="FY2024">
+        <xbrli:entity><xbrli:identifier scheme="https://www.sec.gov/CIK">0000789019</xbrli:identifier>
+          <xbrli:segment><xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">us-gaap:CloudMember</xbrldi:explicitMember></xbrli:segment>
+        </xbrli:entity>
+        <xbrli:period><xbrli:startDate>2023-07-01</xbrli:startDate><xbrli:endDate>2024-06-30</xbrli:endDate></xbrli:period>
+      </xbrli:context>
+      <xbrli:unit id="USD"><xbrli:measure>iso4217:USD</xbrli:measure></xbrli:unit>
+      <us-gaap:Revenue contextRef="FY2024" unitRef="USD" decimals="-3">100</us-gaap:Revenue>
+      <us-gaap:Revenue contextRef="FY2024" unitRef="USD" decimals="-3">100</us-gaap:Revenue>
+    </xbrli:xbrl>"""
+    digest = hashlib.sha256(xml).hexdigest()
+    resolution = XBRLInstanceResolution(
+        cik=cik,
+        accession_number=accession,
+        filename="msft-2024.xml",
+        url="https://www.sec.gov/Archives/edgar/data/789019/000078901924000020/msft-2024.xml",
+        index_url="https://www.sec.gov/Archives/edgar/data/789019/000078901924000020/index.json",
+        content=xml,
+        sha256=digest,
+    )
+    service = SECXBRLFilingPersistenceService()
+
+    try:
+        async with factory() as session, session.begin():
+            await session.execute(text(
+                "INSERT INTO companies (id, legal_name, status, created_at, updated_at) "
+                "VALUES (:id, 'Synthetic transactional issuer', 'ACTIVE', now(), now())"
+            ), {"id": company_id})
+            first = await service.persist(
+                session, company_id=company_id, resolution=resolution,
+                filed_at=date(2024, 8, 1),
+            )
+            second = await service.persist(
+                session, company_id=company_id, resolution=resolution,
+                filed_at=date(2024, 8, 1),
+            )
+            assert first.created is True
+            assert first.context_count == 1
+            assert first.dimension_count == 1
+            assert first.unit_count == 1
+            assert first.fact_count == 2
+            assert second.created is False
+            assert second.filing_document_id == first.filing_document_id
+
+            changed_xml = xml.replace(b">100<", b">101<", 1)
+            changed = replace(
+                resolution,
+                content=changed_xml,
+                sha256=hashlib.sha256(changed_xml).hexdigest(),
+            )
+            with pytest.raises(XBRLFilingPersistenceConflict, match="immutable"):
+                await service.persist(
+                    session, company_id=company_id, resolution=changed,
+                    filed_at=date(2024, 8, 1),
+                )
+
+        async with engine.connect() as connection:
+            rows = await connection.execute(text(
+                "SELECT fact_ordinal, value FROM xbrl_filing_facts "
+                "WHERE filing_document_id = :id ORDER BY fact_ordinal"
+            ), {"id": first.filing_document_id})
+            assert rows.all() == [(0, "100"), (1, "100")]
+    finally:
+        await engine.dispose()
