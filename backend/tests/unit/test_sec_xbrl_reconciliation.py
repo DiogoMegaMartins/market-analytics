@@ -112,3 +112,12 @@ def test_matches_instant_period_without_start_date():
     )
     result = match_company_facts_observation(instant_observation, [instant_candidate])
     assert result.status == FilingFactMatchStatus.MATCH
+
+
+def test_keeps_single_dimensional_context_unresolved_until_scope_policy_exists():
+    result = match_company_facts_observation(
+        observation(), [candidate(has_dimensions=True)]
+    )
+    assert result.status == FilingFactMatchStatus.AMBIGUOUS
+    assert result.candidate_count == 1
+    assert result.reason == "DIMENSIONAL_SCOPE_UNRESOLVED"
