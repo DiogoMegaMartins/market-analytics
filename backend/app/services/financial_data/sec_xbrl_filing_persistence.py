@@ -62,6 +62,8 @@ class SECXBRLFilingPersistenceService:
         cik = SECClient.normalize_cik(resolution.cik)
         if not _ACCESSION_PATTERN.fullmatch(resolution.accession_number):
             raise ValueError("Invalid SEC accession number")
+        if resolution.accession_number[:10] != cik:
+            raise ValueError("SEC accession CIK does not match the resolved filing CIK")
         if (
             not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*\.xml", resolution.filename, re.IGNORECASE)
             or ".." in resolution.filename
