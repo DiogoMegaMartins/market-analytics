@@ -29,6 +29,11 @@ from app.models.financial_data import (
     NormalizedFinancialFact,
     SECProviderCache,
     SECRawCompanyFacts,
+    XBRLFilingContext,
+    XBRLFilingDimension,
+    XBRLFilingDocument,
+    XBRLFilingFact,
+    XBRLFilingUnit,
     ValuationRun,
 )
 from app.models.identity import Asset, AssetIdentifier, Company
@@ -55,6 +60,8 @@ __all__ = [
     "InvestmentThesisEvidenceLink", "InvestmentThesisVersion",
     "LoginRateLimit", "NormalizedFinancialFact", "Portfolio", "PortfolioBenchmark",
     "PortfolioBenchmarkObservation", "PortfolioTransaction", "PortfolioValuationSnapshot",
-    "SECProviderCache", "SECRawCompanyFacts", "XBRLFilingContext",\n    "XBRLFilingDimension", "XBRLFilingDocument", "XBRLFilingFact", "XBRLFilingUnit", "ThesisAlertNotification",
+    "SECProviderCache", "SECRawCompanyFacts", "XBRLFilingContext",
+    "XBRLFilingDimension", "XBRLFilingDocument", "XBRLFilingFact", "XBRLFilingUnit",
+    "ThesisAlertNotification",
     "ThesisMonitoringJob", "ThesisNotificationOutbox", "User", "ValuationRun",
 ]
