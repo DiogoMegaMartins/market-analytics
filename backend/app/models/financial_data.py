@@ -16,7 +16,8 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
-)from sqlalchemy.dialects import postgresql
+)
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.platform.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -161,6 +162,7 @@ class FinancialQualityFinding(UUIDPrimaryKeyMixin, Base):
 
 class SECProviderCache(UUIDPrimaryKeyMixin, Base):
     """Mutable cache of provider responses; raw filing payloads remain immutable elsewhere."""
+
     __tablename__ = "sec_provider_cache"
     __table_args__ = (
         UniqueConstraint("provider", "cache_key", name="uq_sec_provider_cache_provider_key"),
@@ -258,7 +260,11 @@ class XBRLFilingDimension(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UniqueConstraint("context_id", "axis_qname", name="uq_xbrl_dimension_context_axis"),
         CheckConstraint("dimension_kind IN ('EXPLICIT', 'TYPED')", name="dimension_kind"),
         CheckConstraint("location IN ('segment', 'scenario')", name="location"),
-        CheckConstraint("(dimension_kind = 'TYPED' AND typed_value_xml IS NOT NULL AND member_qname IS NULL) OR (dimension_kind = 'EXPLICIT' AND typed_value_xml IS NULL AND member_qname IS NOT NULL)", name="typed_value_shape"),
+        CheckConstraint(
+            "(dimension_kind = 'TYPED' AND typed_value_xml IS NOT NULL AND member_qname IS NULL) "
+            "OR (dimension_kind = 'EXPLICIT' AND typed_value_xml IS NULL AND member_qname IS NOT NULL)",
+            name="typed_value_shape",
+        ),
         Index("ix_xbrl_dimensions_context", "context_id"),
     )
 
