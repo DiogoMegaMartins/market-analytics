@@ -21,11 +21,17 @@ Inline XBRL HTML is intentionally not accepted by this parser. The filing-docume
 
 The follow-up resolver uses the accession-scoped SEC archive `index.json`, inspects bounded XML candidates, and selects a document only when its root is the XBRL instance namespace. It rejects unsafe filenames, oversized index/instance payloads, excessive candidate counts, and ambiguous filings containing zero or multiple verified instances. The resolved result retains the accession, CIK, source/index URLs, bytes, byte count and SHA-256. Resolution is deterministic and does not infer that the primary HTML document is the instance. The implementation and synthetic tests are being reviewed in a feature PR; this is not yet a controlled SEC ingestion or persistence path.
 
-## Append-only persistence increment (under review)
+## Append-only persistence increment (merged into main)
 
 The follow-on persistence schema introduces separate immutable records for the verified filing document, contexts, dimensions, units and fact occurrences. It stores the source bytes with SHA-256 and accession provenance; keeps explicit and typed dimensions (including segment/scenario location) separate from the context; preserves unit measures and divided units; and retains repeated fact occurrences by source ordinal rather than collapsing equal concepts or values.
 
 Database constraints bind each fact's context and optional unit to the same filing document, enforce one context/unit reference per document, validate instant/duration period shape and dimension representation, and reject updates/deletes through the existing append-only trigger function. Synthetic PostgreSQL coverage checks cross-document reference rejection and mutation protection. This schema does not yet include the transactional persistence service, Company Facts matching, consolidated-scope policy, or filing-backed reconciliation. The migration is only exercised in disposable CI PostgreSQL; it must not be run against production or Neon production.
+
+## Transactional parser-to-persistence increment (under review)
+
+The next implementation increment composes the accession resolver, bounded XBRL parser and append-only schema in one caller-owned database transaction. It verifies the resolved content SHA-256, accession shape, safe XML filename and SEC CIK consistency for SEC-identified contexts before writing. It inserts the filing document first, then contexts, units, dimensions and fact occurrences with source ordinals preserved. The service uses a nested transaction/savepoint and deliberately does not commit the caller's session.
+
+Accession idempotency is enforced by the database unique key on (CIK, accession). A repeat with identical bytes and immutable provenance returns the existing document without duplicating children. A different hash, company mapping, source/index URL, parser version or filing date raises an explicit conflict; the existing immutable document is never updated. Synthetic PostgreSQL coverage verifies parsing-to-persistence, duplicate fact occurrence preservation, idempotent retry and changed-source conflict. This remains a test-only implementation increment: no live SEC imports or production database operations are authorized.
 
 ## Required follow-on before live reconciliation
 
