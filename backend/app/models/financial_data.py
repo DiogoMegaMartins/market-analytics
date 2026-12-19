@@ -256,6 +256,9 @@ class XBRLFilingDimension(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "xbrl_filing_dimensions"
     __table_args__ = (
         UniqueConstraint("context_id", "axis_qname", name="uq_xbrl_dimension_context_axis"),
+        CheckConstraint("dimension_kind IN ('EXPLICIT', 'TYPED')", name="dimension_kind"),
+        CheckConstraint("location IN ('segment', 'scenario')", name="location"),
+        CheckConstraint("(dimension_kind = 'TYPED' AND typed_value_xml IS NOT NULL AND member_qname IS NULL) OR (dimension_kind = 'EXPLICIT' AND typed_value_xml IS NULL AND member_qname IS NOT NULL)", name="typed_value_shape"),
         Index("ix_xbrl_dimensions_context", "context_id"),
     )
 
@@ -263,7 +266,7 @@ class XBRLFilingDimension(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         postgresql.UUID(as_uuid=True), ForeignKey("xbrl_filing_contexts.id", ondelete="RESTRICT"), nullable=False
     )
     axis_qname: Mapped[str] = mapped_column(Text, nullable=False)
-    member_qname: Mapped[str] = mapped_column(Text, nullable=False)
+    member_qname: Mapped[str | None] = mapped_column(Text)
     dimension_kind: Mapped[str] = mapped_column(String(20), nullable=False)
     location: Mapped[str] = mapped_column(String(20), nullable=False)
     typed_value_xml: Mapped[str | None] = mapped_column(Text)
