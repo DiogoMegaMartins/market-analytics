@@ -7,6 +7,7 @@ from app.services.business_quality.sec_xbrl_instance import (
     SECFilingXBRLInstanceResolver,
     _accession_path,
     _index_xml_candidates,
+    _is_xbrl_instance,
 )
 
 INSTANCE = b'<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance"></xbrli:xbrl>'
@@ -48,9 +49,30 @@ def test_index_candidates_only_accept_safe_xml_filenames():
             {"name": "instance.xml", "size": "200"},
             {"name": "../escape.xml", "size": "1"},
             {"name": "nested/escape.xml", "size": "1"},
+            {"name": "instance.xml?download=1", "size": "1"},
+            {"name": "instance file.xml", "size": "1"},
         ]}
     })
     assert candidates == [("instance.xml", 200)]
+
+
+def test_rejects_malformed_xml_after_a_valid_xbrl_root():
+    malformed = b'<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance"><xbrli:context>'
+    assert _is_xbrl_instance(INSTANCE)
+    assert not _is_xbrl_instance(malformed)
+
+
+def test_rejects_non_instance_and_dtd_xml():
+    assert not _is_xbrl_instance(LINKBASE)
+    assert not _is_xbrl_instance(
+        b'<!DOCTYPE x [<!ENTITY x "boom">]>'
+        b'<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance"/>'
+    )
+
+
+def test_rejects_unexpected_index_item_structure():
+    with pytest.raises(TypeError, match="unexpected structure"):
+        _index_xml_candidates({"directory": {"item": "not-a-list"}})
 
 
 @pytest.mark.asyncio
