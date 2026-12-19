@@ -175,6 +175,12 @@ def match_company_facts_observation(
             len(eligible),
             reason="MULTIPLE_CONTEXTS_OR_FACT_OCCURRENCES",
         )
+    if eligible[0].has_dimensions:
+        return FilingFactMatchResult(
+            FilingFactMatchStatus.AMBIGUOUS,
+            1,
+            reason="DIMENSIONAL_SCOPE_UNRESOLVED",
+        )
     return FilingFactMatchResult(
         FilingFactMatchStatus.MATCH, 1, matched_candidate=eligible[0]
     )
