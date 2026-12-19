@@ -3,21 +3,20 @@ from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import (
-    Date,
-    DateTime,
     Boolean,
     CheckConstraint,
-    ForeignKeyConstraint,
-    LargeBinary,
+    Date,
+    DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
     UniqueConstraint,
-)
-from sqlalchemy.dialects import postgresql
+)from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.platform.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
