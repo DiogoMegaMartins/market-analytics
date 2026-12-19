@@ -32,8 +32,8 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
     factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     company_id, raw_id, financial_id = uuid4(), uuid4(), uuid4()
     document_id, context_id, unit_id, filing_fact_id = (uuid4() for _ in range(4))
-    cik = "0000789019"
-    accession = "0000789019-24-000020"
+    cik = str(uuid4().int % 10_000_000_000).zfill(10)
+    accession = f"{cik}-26-{uuid4().int % 1_000_000:06d}"
     now = datetime.now(UTC)
     service = SECPersistedFilingReconciliationService()
 
