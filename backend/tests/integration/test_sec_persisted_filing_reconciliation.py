@@ -17,10 +17,10 @@ from app.models.financial_data import (
     XBRLFilingFact,
     XBRLFilingUnit,
 )
-from app.services.financial_data.sec_xbrl_reconciliation import FilingFactMatchStatus
 from app.services.financial_data.sec_persisted_filing_reconciliation import (
     SECPersistedFilingReconciliationService,
 )
+from app.services.financial_data.sec_xbrl_reconciliation import FilingFactMatchStatus
 
 DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not DATABASE_URL, reason="TEST_DATABASE_URL is not configured")
