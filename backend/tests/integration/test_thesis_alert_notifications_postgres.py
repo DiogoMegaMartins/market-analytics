@@ -46,7 +46,7 @@ async def test_thesis_alert_notification_schema_is_migrated_and_idempotent() -> 
                 "SELECT column_name FROM information_schema.columns "
                 "WHERE table_schema = current_schema() AND table_name = 'thesis_notification_outbox'"
             )))
-            assert revision == "0029_thesis_notification_outbox"
+            assert revision == "0030_sec_xbrl_filing_persistence"
             assert {
                 "company_id", "thesis_id", "alert_id", "recipient_user_id",
                 "status", "created_at", "delivered_at", "read_at", "last_error",

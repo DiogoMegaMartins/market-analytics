@@ -21,6 +21,12 @@ Inline XBRL HTML is intentionally not accepted by this parser. The filing-docume
 
 The follow-up resolver uses the accession-scoped SEC archive `index.json`, inspects bounded XML candidates, and selects a document only when its root is the XBRL instance namespace. It rejects unsafe filenames, oversized index/instance payloads, excessive candidate counts, and ambiguous filings containing zero or multiple verified instances. The resolved result retains the accession, CIK, source/index URLs, bytes, byte count and SHA-256. Resolution is deterministic and does not infer that the primary HTML document is the instance. The implementation and synthetic tests are being reviewed in a feature PR; this is not yet a controlled SEC ingestion or persistence path.
 
+## Append-only persistence increment (under review)
+
+The follow-on persistence schema introduces separate immutable records for the verified filing document, contexts, dimensions, units and fact occurrences. It stores the source bytes with SHA-256 and accession provenance; keeps explicit and typed dimensions (including segment/scenario location) separate from the context; preserves unit measures and divided units; and retains repeated fact occurrences by source ordinal rather than collapsing equal concepts or values.
+
+Database constraints bind each fact's context and optional unit to the same filing document, enforce one context/unit reference per document, validate instant/duration period shape and dimension representation, and reject updates/deletes through the existing append-only trigger function. Synthetic PostgreSQL coverage checks cross-document reference rejection and mutation protection. This schema does not yet include the transactional persistence service, Company Facts matching, consolidated-scope policy, or filing-backed reconciliation. The migration is only exercised in disposable CI PostgreSQL; it must not be run against production or Neon production.
+
 ## Required follow-on before live reconciliation
 
 1. Resolve the filing accession to its XBRL instance document deterministically.
