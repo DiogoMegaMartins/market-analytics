@@ -3,11 +3,15 @@ from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -158,6 +162,7 @@ class FinancialQualityFinding(UUIDPrimaryKeyMixin, Base):
 
 class SECProviderCache(UUIDPrimaryKeyMixin, Base):
     """Mutable cache of provider responses; raw filing payloads remain immutable elsewhere."""
+
     __tablename__ = "sec_provider_cache"
     __table_args__ = (
         UniqueConstraint("provider", "cache_key", name="uq_sec_provider_cache_provider_key"),
@@ -192,3 +197,138 @@ class ValuationRun(UUIDPrimaryKeyMixin, Base):
     assumptions: Mapped[dict] = mapped_column(postgresql.JSONB, nullable=False)
     result: Mapped[dict] = mapped_column(postgresql.JSONB, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class XBRLFilingDocument(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Immutable, accession-scoped source bytes for a verified plain XBRL instance."""
+
+    __tablename__ = "xbrl_filing_documents"
+    __table_args__ = (
+        UniqueConstraint("cik", "accession_number", name="uq_xbrl_filing_document_accession"),
+        Index("ix_xbrl_filing_documents_company_filed", "company_id", "filed_at"),
+    )
+
+    company_id: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True), ForeignKey("companies.id", ondelete="RESTRICT"), nullable=False
+    )
+    cik: Mapped[str] = mapped_column(String(10), nullable=False)
+    accession_number: Mapped[str] = mapped_column(String(30), nullable=False)
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    source_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    index_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    content_bytes: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    byte_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    filed_at: Mapped[date | None] = mapped_column(Date)
+    parser_version: Mapped[str] = mapped_column(String(40), nullable=False)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class XBRLFilingContext(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Original XBRL context; dimensions are stored as independent immutable rows."""
+
+    __tablename__ = "xbrl_filing_contexts"
+    __table_args__ = (
+        UniqueConstraint("filing_document_id", "context_ref", name="uq_xbrl_context_document_ref"),
+        UniqueConstraint("id", "filing_document_id", name="uq_xbrl_context_id_document"),
+        CheckConstraint(
+            "(period_kind = 'INSTANT' AND instant_date IS NOT NULL AND start_date IS NULL AND end_date IS NULL) "
+            "OR (period_kind = 'DURATION' AND instant_date IS NULL AND start_date IS NOT NULL "
+            "AND end_date IS NOT NULL AND start_date <= end_date)",
+            name="period_shape",
+        ),
+        Index("ix_xbrl_contexts_document_period", "filing_document_id", "period_kind", "end_date"),
+    )
+
+    filing_document_id: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True),
+        ForeignKey("xbrl_filing_documents.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    context_ref: Mapped[str] = mapped_column(String(255), nullable=False)
+    entity_scheme: Mapped[str] = mapped_column(String(500), nullable=False)
+    entity_identifier: Mapped[str] = mapped_column(String(255), nullable=False)
+    period_kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    start_date: Mapped[date | None] = mapped_column(Date)
+    end_date: Mapped[date | None] = mapped_column(Date)
+    instant_date: Mapped[date | None] = mapped_column(Date)
+
+
+class XBRLFilingDimension(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "xbrl_filing_dimensions"
+    __table_args__ = (
+        UniqueConstraint("context_id", "axis_qname", name="uq_xbrl_dimension_context_axis"),
+        CheckConstraint("dimension_kind IN ('EXPLICIT', 'TYPED')", name="dimension_kind"),
+        CheckConstraint("location IN ('segment', 'scenario')", name="location"),
+        CheckConstraint(
+            "(dimension_kind = 'TYPED' AND typed_value_xml IS NOT NULL AND member_qname IS NULL) "
+            "OR (dimension_kind = 'EXPLICIT' AND typed_value_xml IS NULL AND member_qname IS NOT NULL)",
+            name="typed_value_shape",
+        ),
+        Index("ix_xbrl_dimensions_context", "context_id"),
+    )
+
+    context_id: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True), ForeignKey("xbrl_filing_contexts.id", ondelete="RESTRICT"), nullable=False
+    )
+    axis_qname: Mapped[str] = mapped_column(Text, nullable=False)
+    member_qname: Mapped[str | None] = mapped_column(Text)
+    dimension_kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    location: Mapped[str] = mapped_column(String(20), nullable=False)
+    typed_value_xml: Mapped[str | None] = mapped_column(Text)
+
+
+class XBRLFilingUnit(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "xbrl_filing_units"
+    __table_args__ = (
+        UniqueConstraint("filing_document_id", "unit_ref", name="uq_xbrl_unit_document_ref"),
+        UniqueConstraint("id", "filing_document_id", name="uq_xbrl_unit_id_document"),
+        Index("ix_xbrl_units_document", "filing_document_id"),
+    )
+
+    filing_document_id: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True),
+        ForeignKey("xbrl_filing_documents.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    unit_ref: Mapped[str] = mapped_column(String(255), nullable=False)
+    measures: Mapped[list[str]] = mapped_column(postgresql.JSONB, nullable=False)
+    numerator: Mapped[list[str]] = mapped_column(postgresql.JSONB, nullable=False, default=list)
+    denominator: Mapped[list[str]] = mapped_column(postgresql.JSONB, nullable=False, default=list)
+
+
+class XBRLFilingFact(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """One occurrence in source order; duplicate concepts/contexts are intentionally retained."""
+
+    __tablename__ = "xbrl_filing_facts"
+    __table_args__ = (
+        UniqueConstraint("filing_document_id", "fact_ordinal", name="uq_xbrl_fact_document_ordinal"),
+        ForeignKeyConstraint(
+            ["context_id", "filing_document_id"],
+            ["xbrl_filing_contexts.id", "xbrl_filing_contexts.filing_document_id"],
+            ondelete="RESTRICT",
+            name="fk_xbrl_fact_context_same_document",
+        ),
+        ForeignKeyConstraint(
+            ["unit_id", "filing_document_id"],
+            ["xbrl_filing_units.id", "xbrl_filing_units.filing_document_id"],
+            ondelete="RESTRICT",
+            name="fk_xbrl_fact_unit_same_document",
+        ),
+        Index("ix_xbrl_facts_document_concept", "filing_document_id", "concept_qname"),
+        Index("ix_xbrl_facts_context", "context_id"),
+    )
+
+    filing_document_id: Mapped[UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True),
+        ForeignKey("xbrl_filing_documents.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    fact_ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
+    concept_qname: Mapped[str] = mapped_column(Text, nullable=False)
+    context_id: Mapped[UUID] = mapped_column(postgresql.UUID(as_uuid=True), nullable=False)
+    unit_id: Mapped[UUID | None] = mapped_column(postgresql.UUID(as_uuid=True))
+    value: Mapped[str | None] = mapped_column(Text)
+    decimals: Mapped[str | None] = mapped_column(String(20))
+    precision: Mapped[str | None] = mapped_column(String(20))
+    is_nil: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
