@@ -1,5 +1,5 @@
 """Read-only reconciliation of persisted Company Facts against filing XBRL records."""
-from __future__ import annotations  # noqa: I001
+from __future__ import annotations
 
 from dataclasses import dataclass
 from uuid import UUID
