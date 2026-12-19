@@ -54,7 +54,7 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
                 id=financial_id, company_id=company_id, raw_record_id=raw_id,
                 cik=cik, external_fact_key="b" * 64, metric_id="FIN.REVENUE",
                 taxonomy="us-gaap", tag="RevenueFromContractWithCustomerExcludingAssessedTax",
-                value=Decimal("100"), unit="USD", currency="USD",
+                value=Decimal(100), unit="USD", currency="USD",
                 period_kind="DURATION", start_date=date(2023, 7, 1),
                 end_date=date(2024, 6, 30), fiscal_year=2024, fiscal_period="FY",
                 form="10-K", accession_number=accession, filed_at=date(2024, 8, 1),
