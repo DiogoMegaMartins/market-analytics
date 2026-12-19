@@ -5,7 +5,10 @@ from uuid import UUID
 from sqlalchemy import (
     Date,
     DateTime,
-    Boolean,\n    CheckConstraint,\n    ForeignKeyConstraint,\n    LargeBinary,
+    Boolean,
+    CheckConstraint,
+    ForeignKeyConstraint,
+    LargeBinary,
     ForeignKey,
     Index,
     Integer,
