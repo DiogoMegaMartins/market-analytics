@@ -17,6 +17,10 @@ The next ingestion stage must read the XBRL instance document associated with a 
 
 Inline XBRL HTML is intentionally not accepted by this parser. The filing-document resolver must identify the filing's XBRL instance document (for example, from the filing index / XBRL filing metadata) rather than assuming the primary HTML document is the instance.
 
+## Resolver increment (in progress)
+
+The follow-up resolver uses the accession-scoped SEC archive `index.json`, inspects bounded XML candidates, and selects a document only when its root is the XBRL instance namespace. It rejects unsafe filenames, oversized index/instance payloads, excessive candidate counts, and ambiguous filings containing zero or multiple verified instances. The resolved result retains the accession, CIK, source/index URLs, bytes, byte count and SHA-256. Resolution is deterministic and does not infer that the primary HTML document is the instance. The implementation and synthetic tests are being reviewed in a feature PR; this is not yet a controlled SEC ingestion or persistence path.
+
 ## Required follow-on before live reconciliation
 
 1. Resolve the filing accession to its XBRL instance document deterministically.
