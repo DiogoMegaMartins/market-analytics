@@ -4,7 +4,8 @@ from uuid import UUID
 
 from sqlalchemy import (
     Date,
-    DateTime,\n    Boolean,\n    CheckConstraint,\n    ForeignKeyConstraint,\n    LargeBinary,
+    DateTime,
+    Boolean,\n    CheckConstraint,\n    ForeignKeyConstraint,\n    LargeBinary,
     ForeignKey,
     Index,
     Integer,
@@ -200,7 +201,6 @@ class XBRLFilingDocument(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "xbrl_filing_documents"
     __table_args__ = (
         UniqueConstraint("cik", "accession_number", name="uq_xbrl_filing_document_accession"),
-        UniqueConstraint("id", "id", name="uq_xbrl_filing_document_id_pair"),
         Index("ix_xbrl_filing_documents_company_filed", "company_id", "filed_at"),
     )
 
