@@ -1,6 +1,6 @@
 """SQLAlchemy model registry; import all models for Alembic metadata discovery."""
 
-from app.models.auth import (
+from app.models.auth import (  # noqa: I001
     AuthAuditEvent,
     AuthRefreshTokenHistory,
     AuthSession,
