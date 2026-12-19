@@ -1,6 +1,6 @@
 """Strict, ambiguity-preserving matching of SEC Company Facts to filing XBRL facts."""
 
-from __future__ import annotations
+from __future__ import annotations  # noqa: I001
 
 from dataclasses import dataclass
 from datetime import date
