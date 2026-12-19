@@ -1,0 +1,114 @@
+from datetime import date
+from decimal import Decimal
+
+from app.services.financial_data.sec_xbrl_reconciliation import (
+    CompanyFactsObservation,
+    FilingFactCandidate,
+    FilingFactMatchStatus,
+    match_company_facts_observation,
+)
+
+
+def observation(**overrides):
+    values = {
+        "cik": "789019",
+        "accession_number": "0000789019-24-000010",
+        "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "unit": "USD",
+        "value": Decimal("245122000000"),
+        "start_date": date(2023, 7, 1),
+        "end_date": date(2024, 6, 30),
+        "decimals": "-6",
+    }
+    values.update(overrides)
+    return CompanyFactsObservation(**values)
+
+
+def candidate(**overrides):
+    values = {
+        "cik": "0000789019",
+        "accession_number": "0000789019-24-000010",
+        "concept_qname": "{http://fasb.org/us-gaap/2024}RevenueFromContractWithCustomerExcludingAssessedTax",
+        "unit_measures": ("{http://www.xbrl.org/2003/iso4217}USD",),
+        "unit_numerator": (),
+        "unit_denominator": (),
+        "value": "245122000000",
+        "decimals": "-6",
+        "is_nil": False,
+        "start_date": date(2023, 7, 1),
+        "end_date": date(2024, 6, 30),
+        "instant_date": None,
+        "has_dimensions": False,
+    }
+    values.update(overrides)
+    return FilingFactCandidate(**values)
+
+
+def test_matches_exact_filing_fact_across_us_gaap_taxonomy_years():
+    result = match_company_facts_observation(observation(), [candidate()])
+    assert result.status == FilingFactMatchStatus.MATCH
+    assert result.matched_candidate == candidate()
+
+
+def test_preserves_ambiguity_when_multiple_contexts_match():
+    consolidated = candidate()
+    segment = candidate(has_dimensions=True)
+    result = match_company_facts_observation(observation(), [consolidated, segment])
+    assert result.status == FilingFactMatchStatus.AMBIGUOUS
+    assert result.candidate_count == 2
+    assert result.matched_candidate is None
+
+
+def test_rejects_wrong_accession_even_when_other_fields_match():
+    result = match_company_facts_observation(
+        observation(), [candidate(accession_number="0000789019-24-000011")]
+    )
+    assert result.status == FilingFactMatchStatus.NO_MATCH
+
+
+def test_rejects_wrong_period_and_wrong_unit():
+    wrong_period = candidate(end_date=date(2024, 6, 29))
+    wrong_unit = candidate(unit_measures=("{http://www.xbrl.org/2003/iso4217}EUR",))
+    result = match_company_facts_observation(observation(), [wrong_period, wrong_unit])
+    assert result.status == FilingFactMatchStatus.NO_MATCH
+
+
+def test_applies_xbrl_decimals_rounding_interval():
+    rounded = candidate(value="245122400000", decimals="-6")
+    result = match_company_facts_observation(observation(), [rounded])
+    assert result.status == FilingFactMatchStatus.MATCH
+
+
+def test_rejects_value_outside_decimals_interval_and_nil_facts():
+    too_far = candidate(value="245123000001", decimals="-6")
+    nil = candidate(is_nil=True)
+    result = match_company_facts_observation(observation(), [too_far, nil])
+    assert result.status == FilingFactMatchStatus.NO_MATCH
+
+
+def test_rejects_custom_taxonomy_and_unsupported_units():
+    custom = candidate(concept_qname="{https://example.com/custom/2024}RevenueFromContractWithCustomerExcludingAssessedTax")
+    result = match_company_facts_observation(observation(), [custom])
+    assert result.status == FilingFactMatchStatus.NO_MATCH
+
+    unsupported = match_company_facts_observation(
+        observation(unit="USD/widgets"), [candidate()]
+    )
+    assert unsupported.status == FilingFactMatchStatus.NO_MATCH
+
+
+def test_matches_instant_period_without_start_date():
+    instant_observation = observation(
+        tag="Assets",
+        start_date=None,
+        value=Decimal("512000000000"),
+    )
+    instant_candidate = candidate(
+        concept_qname="{http://fasb.org/us-gaap/2024}Assets",
+        value="512000000000",
+        start_date=None,
+        end_date=None,
+        instant_date=date(2024, 6, 30),
+    )
+    result = match_company_facts_observation(instant_observation, [instant_candidate])
+    assert result.status == FilingFactMatchStatus.MATCH
