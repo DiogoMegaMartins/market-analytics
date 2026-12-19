@@ -74,7 +74,7 @@ def upgrade() -> None:
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True, server_default=sa.text("gen_random_uuid()")),
         sa.Column("context_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("xbrl_filing_contexts.id", ondelete="RESTRICT"), nullable=False),
         sa.Column("axis_qname", sa.Text(), nullable=False),
-        sa.Column("member_qname", sa.Text(), nullable=False),
+        sa.Column("member_qname", sa.Text()),
         sa.Column("dimension_kind", sa.String(20), nullable=False),
         sa.Column("location", sa.String(20), nullable=False),
         sa.Column("typed_value_xml", sa.Text()),
@@ -83,7 +83,7 @@ def upgrade() -> None:
         sa.UniqueConstraint("context_id", "axis_qname", name="uq_xbrl_dimension_context_axis"),
         sa.CheckConstraint("dimension_kind IN ('EXPLICIT', 'TYPED')", name="dimension_kind"),
         sa.CheckConstraint("location IN ('segment', 'scenario')", name="location"),
-        sa.CheckConstraint("(dimension_kind = 'TYPED' AND typed_value_xml IS NOT NULL) OR (dimension_kind = 'EXPLICIT' AND typed_value_xml IS NULL)", name="typed_value_shape"),
+        sa.CheckConstraint("(dimension_kind = 'TYPED' AND typed_value_xml IS NOT NULL AND member_qname IS NULL) OR (dimension_kind = 'EXPLICIT' AND typed_value_xml IS NULL AND member_qname IS NOT NULL)", name="typed_value_shape"),
     )
     op.create_index("ix_xbrl_dimensions_context", "xbrl_filing_dimensions", ["context_id"])
 
