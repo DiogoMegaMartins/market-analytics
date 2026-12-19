@@ -55,6 +55,6 @@ __all__ = [
     "InvestmentThesisEvidenceLink", "InvestmentThesisVersion",
     "LoginRateLimit", "NormalizedFinancialFact", "Portfolio", "PortfolioBenchmark",
     "PortfolioBenchmarkObservation", "PortfolioTransaction", "PortfolioValuationSnapshot",
-    "SECProviderCache", "SECRawCompanyFacts", "ThesisAlertNotification",
+    "SECProviderCache", "SECRawCompanyFacts", "XBRLFilingContext",\n    "XBRLFilingDimension", "XBRLFilingDocument", "XBRLFilingFact", "XBRLFilingUnit", "ThesisAlertNotification",
     "ThesisMonitoringJob", "ThesisNotificationOutbox", "User", "ValuationRun",
 ]
