@@ -28,7 +28,10 @@ def candidate(**overrides):
     values = {
         "cik": "0000789019",
         "accession_number": "0000789019-24-000010",
-        "concept_qname": "{http://fasb.org/us-gaap/2024}RevenueFromContractWithCustomerExcludingAssessedTax",
+        "concept_qname": (
+            "{http://fasb.org/us-gaap/2024}"
+            "RevenueFromContractWithCustomerExcludingAssessedTax"
+        ),
         "unit_measures": ("{http://www.xbrl.org/2003/iso4217}USD",),
         "unit_numerator": (),
         "unit_denominator": (),
@@ -87,7 +90,12 @@ def test_rejects_value_outside_decimals_interval_and_nil_facts():
 
 
 def test_rejects_custom_taxonomy_and_unsupported_units():
-    custom = candidate(concept_qname="{https://example.com/custom/2024}RevenueFromContractWithCustomerExcludingAssessedTax")
+    custom = candidate(
+        concept_qname=(
+            "{https://example.com/custom/2024}"
+            "RevenueFromContractWithCustomerExcludingAssessedTax"
+        )
+    )
     result = match_company_facts_observation(observation(), [custom])
     assert result.status == FilingFactMatchStatus.NO_MATCH
 
