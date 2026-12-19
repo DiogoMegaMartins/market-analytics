@@ -15,7 +15,7 @@ def observation(**overrides):
         "accession_number": "0000789019-24-000010",
         "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
         "unit": "USD",
-        "value": Decimal("245122000000"),
+        "value": Decimal(245122000000),
         "start_date": date(2023, 7, 1),
         "end_date": date(2024, 6, 30),
         "decimals": "-6",
@@ -109,7 +109,7 @@ def test_matches_instant_period_without_start_date():
     instant_observation = observation(
         tag="Assets",
         start_date=None,
-        value=Decimal("512000000000"),
+        value=Decimal(512000000000),
     )
     instant_candidate = candidate(
         concept_qname="{http://fasb.org/us-gaap/2024}Assets",
