@@ -50,9 +50,11 @@ def _index_xml_candidates(payload: dict[str, Any]) -> list[tuple[str, int | None
         if not isinstance(item, dict):
             continue
         name = item.get("name")
-        if not isinstance(name, str) or not name.lower().endswith(".xml"):
+        if not isinstance(name, str) or not re.fullmatch(
+            r"[A-Za-z0-9][A-Za-z0-9._-]*\.xml", name, re.IGNORECASE
+        ):
             continue
-        if name in {".", ".."} or "/" in name or "\\" in name or ".." in name:
+        if ".." in name:
             continue
         raw_size = item.get("size")
         try:
@@ -71,12 +73,19 @@ def _index_xml_candidates(payload: dict[str, Any]) -> list[tuple[str, int | None
 def _is_xbrl_instance(content: bytes) -> bool:
     if not content or re.search(rb"<!\s*(DOCTYPE|ENTITY)", content, re.IGNORECASE):
         return False
+
+    root_tag: str | None = None
     try:
-        for _, element in ET.iterparse(BytesIO(content), events=("start",)):
-            return element.tag == f"{{{XBRLI_NAMESPACE}}}xbrl"
+        for event, element in ET.iterparse(BytesIO(content), events=("start", "end")):
+            if event == "start" and root_tag is None:
+                root_tag = element.tag
+                if root_tag != f"{{{XBRLI_NAMESPACE}}}xbrl":
+                    return False
+            elif event == "end":
+                element.clear()
     except ET.ParseError:
         return False
-    return False
+    return root_tag == f"{{{XBRLI_NAMESPACE}}}xbrl"
 
 
 class SECFilingXBRLInstanceResolver:
