@@ -19,6 +19,7 @@ from app.services.financial_data.sec_xbrl_reconciliation import (
     CompanyFactsObservation,
     FilingFactCandidate,
     FilingFactMatchResult,
+    FilingFactMatchStatus,
     match_company_facts_observation,
 )
 
@@ -53,7 +54,9 @@ class SECPersistedFilingReconciliationService:
             return PersistedFilingReconciliationResult(
                 financial_fact_id=financial_fact.id,
                 match=FilingFactMatchResult(
-                    status="NO_MATCH", candidate_count=0, reason="MISSING_ACCESSION"
+                    status=FilingFactMatchStatus.NO_MATCH,
+                    candidate_count=0,
+                    reason="MISSING_ACCESSION",
                 ),
                 source_candidates=(),
             )
