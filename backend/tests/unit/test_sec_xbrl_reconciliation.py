@@ -1,6 +1,8 @@
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
 from app.services.financial_data.sec_xbrl_reconciliation import (
     CompanyFactsObservation,
     FilingFactCandidate,
@@ -129,3 +131,26 @@ def test_keeps_single_dimensional_context_unresolved_until_scope_policy_exists()
     assert result.status == FilingFactMatchStatus.AMBIGUOUS
     assert result.candidate_count == 1
     assert result.reason == "DIMENSIONAL_SCOPE_UNRESOLVED"
+
+
+@pytest.mark.parametrize(
+    ("tag", "value"),
+    [
+        ("NetCashProvidedByUsedInOperatingActivities", "180"),
+        ("PaymentsToAcquirePropertyPlantAndEquipment", "50"),
+        ("PaymentsToAcquirePropertyPlantAndEquipment", "-50"),
+    ],
+)
+def test_matches_operating_cash_flow_and_capex_without_changing_reported_sign(
+    tag: str, value: str
+) -> None:
+    source = observation(tag=tag, value=Decimal(value))
+    filing_fact = candidate(
+        concept_qname=f"{{http://fasb.org/us-gaap/2024}}{tag}",
+        value=value,
+    )
+
+    result = match_company_facts_observation(source, [filing_fact])
+
+    assert result.status == FilingFactMatchStatus.MATCH
+    assert result.matched_candidate == filing_fact
