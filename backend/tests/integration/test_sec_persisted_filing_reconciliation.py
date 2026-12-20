@@ -103,6 +103,50 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
             assert matched.source_candidates[0].filing_fact_id == filing_fact_id
             assert matched.source_candidates[0].context_id == context_id
 
+            # Cash flow and CAPEX must reconcile through the persisted filing path too,
+            # not only through the pure unit-level matcher.
+            additional_facts = [
+                (
+                    uuid4(), uuid4(), 1, "FIN.OCF",
+                    "NetCashProvidedByUsedInOperatingActivities", Decimal(180),
+                ),
+                (
+                    uuid4(), uuid4(), 2, "FIN.CAPEX",
+                    "PaymentsToAcquirePropertyPlantAndEquipment", Decimal(50),
+                ),
+            ]
+            for source_id, filing_id, ordinal, metric_id, tag, value in additional_facts:
+                session.add(FinancialFact(
+                    id=source_id, company_id=company_id, raw_record_id=raw_id,
+                    cik=cik, external_fact_key=uuid4().hex.ljust(64, "0"),
+                    metric_id=metric_id, taxonomy="us-gaap", tag=tag,
+                    value=value, unit="USD", currency="USD",
+                    period_kind="DURATION", start_date=date(2023, 7, 1),
+                    end_date=date(2024, 6, 30), fiscal_year=2024,
+                    fiscal_period="FY", form="10-K", accession_number=accession,
+                    filed_at=date(2024, 8, 1), retrieved_at=now,
+                    mapping_version="test-v1",
+                ))
+                session.add(XBRLFilingFact(
+                    id=filing_id, filing_document_id=document_id,
+                    fact_ordinal=ordinal,
+                    concept_qname=f"{{http://fasb.org/us-gaap/2024}}{tag}",
+                    context_id=context_id, unit_id=unit_id,
+                    value=str(value), decimals="-3", is_nil=False,
+                ))
+            await session.flush()
+
+            for source_id, filing_id, _, metric_id, _, _ in additional_facts:
+                persisted_match = await service.reconcile(
+                    session, financial_fact_id=source_id
+                )
+                assert persisted_match.match.status == FilingFactMatchStatus.MATCH
+                assert persisted_match.match.candidate_count == 1
+                assert persisted_match.match.matched_candidate is not None
+                assert len(persisted_match.source_candidates) == 1
+                assert persisted_match.source_candidates[0].filing_fact_id == filing_id
+                assert metric_id in {"FIN.OCF", "FIN.CAPEX"}
+
             session.add(XBRLFilingDimension(
                 context_id=context_id,
                 axis_qname="{https://example.test/taxonomy}RegionAxis",
