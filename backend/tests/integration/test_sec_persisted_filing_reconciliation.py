@@ -1,0 +1,119 @@
+"""Synthetic PostgreSQL tests for read-only persisted SEC filing reconciliation."""
+import os
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from app.models.financial_data import (
+    FinancialFact,
+    SECRawCompanyFacts,
+    XBRLFilingContext,
+    XBRLFilingDimension,
+    XBRLFilingDocument,
+    XBRLFilingFact,
+    XBRLFilingUnit,
+)
+from app.services.financial_data.sec_persisted_filing_reconciliation import (
+    SECPersistedFilingReconciliationService,
+)
+from app.services.financial_data.sec_xbrl_reconciliation import FilingFactMatchStatus
+
+DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
+pytestmark = pytest.mark.skipif(not DATABASE_URL, reason="TEST_DATABASE_URL is not configured")
+
+
+@pytest.mark.asyncio
+async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() -> None:
+    engine = create_async_engine(DATABASE_URL)
+    factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    company_id, raw_id, financial_id = uuid4(), uuid4(), uuid4()
+    document_id, context_id, unit_id, filing_fact_id = (uuid4() for _ in range(4))
+    cik = str(uuid4().int % 10_000_000_000).zfill(10)
+    accession = f"{cik}-26-{uuid4().int % 1_000_000:06d}"
+    now = datetime.now(UTC)
+    service = SECPersistedFilingReconciliationService()
+
+    try:
+        async with factory() as session, session.begin():
+            await session.execute(text(
+                "INSERT INTO companies (id, legal_name, status, created_at, updated_at) "
+                "VALUES (:id, 'Synthetic reconciliation issuer', 'ACTIVE', now(), now())"
+            ), {"id": company_id})
+            session.add(SECRawCompanyFacts(
+                id=raw_id, company_id=company_id, cik=cik, provider="SEC",
+                source_url="https://data.sec.gov/api/xbrl/companyfacts/CIK0000789019.json",
+                payload_hash="a" * 64, payload_text="{}", retrieved_at=now,
+                connector_version="test-v1",
+            ))
+            await session.flush()
+            session.add(FinancialFact(
+                id=financial_id, company_id=company_id, raw_record_id=raw_id,
+                cik=cik, external_fact_key="b" * 64, metric_id="FIN.REVENUE",
+                taxonomy="us-gaap", tag="RevenueFromContractWithCustomerExcludingAssessedTax",
+                value=Decimal(100), unit="USD", currency="USD",
+                period_kind="DURATION", start_date=date(2023, 7, 1),
+                end_date=date(2024, 6, 30), fiscal_year=2024, fiscal_period="FY",
+                form="10-K", accession_number=accession, filed_at=date(2024, 8, 1),
+                retrieved_at=now, mapping_version="test-v1",
+            ))
+            session.add(XBRLFilingDocument(
+                id=document_id, company_id=company_id, cik=cik,
+                accession_number=accession, filename="instance.xml",
+                source_url="https://www.sec.gov/Archives/edgar/data/789019/instance.xml",
+                index_url="https://www.sec.gov/Archives/edgar/data/789019/index.json",
+                content_sha256="c" * 64, content_bytes=b"<xbrl/>", byte_count=7,
+                filed_at=date(2024, 8, 1), parser_version="test-v1",
+                retrieved_at=now,
+            ))
+            await session.flush()
+            session.add_all([
+                XBRLFilingContext(
+                    id=context_id, filing_document_id=document_id, context_ref="FY2024",
+                    entity_scheme="https://www.sec.gov/CIK", entity_identifier=cik,
+                    period_kind="DURATION", start_date=date(2023, 7, 1),
+                    end_date=date(2024, 6, 30),
+                ),
+                XBRLFilingUnit(
+                    id=unit_id, filing_document_id=document_id, unit_ref="USD",
+                    measures=["{http://www.xbrl.org/2003/iso4217}USD"],
+                    numerator=[], denominator=[],
+                ),
+            ])
+            await session.flush()
+            session.add(XBRLFilingFact(
+                id=filing_fact_id, filing_document_id=document_id, fact_ordinal=0,
+                concept_qname=(
+                    "{http://fasb.org/us-gaap/2024}"
+                    "RevenueFromContractWithCustomerExcludingAssessedTax"
+                ),
+                context_id=context_id, unit_id=unit_id, value="100",
+                decimals="-3", is_nil=False,
+            ))
+            await session.flush()
+
+            matched = await service.reconcile(session, financial_fact_id=financial_id)
+            assert matched.match.status == FilingFactMatchStatus.MATCH
+            assert matched.match.candidate_count == 1
+            assert matched.match.matched_candidate is not None
+            assert len(matched.source_candidates) == 1
+            assert matched.source_candidates[0].filing_fact_id == filing_fact_id
+            assert matched.source_candidates[0].context_id == context_id
+
+            session.add(XBRLFilingDimension(
+                context_id=context_id,
+                axis_qname="{https://example.test/taxonomy}RegionAxis",
+                member_qname="{https://example.test/taxonomy}NorthMember",
+                dimension_kind="EXPLICIT", location="segment",
+            ))
+            await session.flush()
+            ambiguous = await service.reconcile(session, financial_fact_id=financial_id)
+            assert ambiguous.match.status == FilingFactMatchStatus.AMBIGUOUS
+            assert ambiguous.match.reason == "DIMENSIONAL_SCOPE_UNRESOLVED"
+            assert ambiguous.match.candidate_count == 1
+            assert len(ambiguous.source_candidates) == 1
+    finally:
+        await engine.dispose()
