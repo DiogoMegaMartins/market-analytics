@@ -154,3 +154,69 @@ def test_matches_operating_cash_flow_and_capex_without_changing_reported_sign(
 
     assert result.status == FilingFactMatchStatus.MATCH
     assert result.matched_candidate == filing_fact
+
+
+
+def test_rejects_wrong_cik_even_when_accession_and_values_match():
+    result = match_company_facts_observation(
+        observation(), [candidate(cik="0000000001")]
+    )
+    assert result.status == FilingFactMatchStatus.NO_MATCH
+    assert result.reason == "NO_EXACT_FILING_FACT"
+
+
+def test_duplicate_matching_occurrences_remain_ambiguous():
+    occurrence = candidate()
+    result = match_company_facts_observation(
+        observation(), [occurrence, occurrence]
+    )
+    assert result.status == FilingFactMatchStatus.AMBIGUOUS
+    assert result.candidate_count == 2
+    assert result.reason == "MULTIPLE_CONTEXTS_OR_FACT_OCCURRENCES"
+    assert result.matched_candidate is None
+
+
+def test_does_not_match_duration_observation_to_instant_fact_or_vice_versa():
+    duration_to_instant = match_company_facts_observation(
+        observation(),
+        [
+            candidate(
+                start_date=None,
+                end_date=None,
+                instant_date=date(2024, 6, 30),
+            )
+        ],
+    )
+    instant_to_duration = match_company_facts_observation(
+        observation(start_date=None, tag="Assets"),
+        [
+            candidate(
+                concept_qname="{http://fasb.org/us-gaap/2024}Assets",
+                start_date=date(2023, 7, 1),
+                end_date=date(2024, 6, 30),
+                instant_date=None,
+                value="245122000000",
+            )
+        ],
+    )
+    assert duration_to_instant.status == FilingFactMatchStatus.NO_MATCH
+    assert instant_to_duration.status == FilingFactMatchStatus.NO_MATCH
+
+
+@pytest.mark.parametrize("decimals", ["not-a-number", "NaN", "Infinity"])
+def test_rejects_malformed_or_non_integer_decimals(decimals: str):
+    result = match_company_facts_observation(
+        observation(), [candidate(decimals=decimals)]
+    )
+    assert result.status == FilingFactMatchStatus.NO_MATCH
+
+
+def test_infinite_decimals_requires_exact_numeric_equality():
+    exact = match_company_facts_observation(
+        observation(), [candidate(decimals="INF")]
+    )
+    inexact = match_company_facts_observation(
+        observation(), [candidate(value="245122000000.01", decimals="INF")]
+    )
+    assert exact.status == FilingFactMatchStatus.MATCH
+    assert inexact.status == FilingFactMatchStatus.NO_MATCH
