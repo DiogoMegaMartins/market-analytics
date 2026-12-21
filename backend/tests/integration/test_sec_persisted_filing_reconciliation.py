@@ -95,13 +95,41 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
             ))
             await session.flush()
 
+            # A matching filing occurrence must still be rejected when its XBRL
+            # context identifies a different entity than the filing's CIK.
+            wrong_entity_context_id, wrong_entity_fact_id = uuid4(), uuid4()
+            wrong_entity_cik = "0000000001" if cik != "0000000001" else "0000000002"
+            session.add(XBRLFilingContext(
+                id=wrong_entity_context_id, filing_document_id=document_id,
+                context_ref="FY2024-WRONG-ENTITY",
+                entity_scheme="https://www.sec.gov/CIK",
+                entity_identifier=wrong_entity_cik, period_kind="DURATION",
+                start_date=date(2023, 7, 1), end_date=date(2024, 6, 30),
+            ))
+            await session.flush()
+            session.add(XBRLFilingFact(
+                id=wrong_entity_fact_id, filing_document_id=document_id,
+                fact_ordinal=5,
+                concept_qname=(
+                    "{http://fasb.org/us-gaap/2024}"
+                    "RevenueFromContractWithCustomerExcludingAssessedTax"
+                ),
+                context_id=wrong_entity_context_id, unit_id=unit_id,
+                value="100", decimals="-3", is_nil=False,
+            ))
+            await session.flush()
+
             matched = await service.reconcile(session, financial_fact_id=financial_id)
             assert matched.match.status == FilingFactMatchStatus.MATCH
             assert matched.match.candidate_count == 1
             assert matched.match.matched_candidate is not None
-            assert len(matched.source_candidates) == 1
+            assert len(matched.source_candidates) == 2
             assert matched.source_candidates[0].filing_fact_id == filing_fact_id
-            assert matched.source_candidates[0].context_id == context_id
+            assert any(
+                reference.filing_fact_id == filing_fact_id
+                and reference.context_id == context_id
+                for reference in matched.source_candidates
+            )
 
             # Cash flow and CAPEX must reconcile through the persisted filing path too,
             # not only through the pure unit-level matcher.
@@ -233,7 +261,7 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
             assert ambiguous.match.status == FilingFactMatchStatus.AMBIGUOUS
             assert ambiguous.match.reason == "DIMENSIONAL_SCOPE_UNRESOLVED"
             assert ambiguous.match.candidate_count == 1
-            assert len(ambiguous.source_candidates) == 5
+            assert len(ambiguous.source_candidates) == 6
 
             for source_id, _, _, metric_id, _, _ in additional_facts:
                 cash_flow_ambiguous = await service.reconcile(
