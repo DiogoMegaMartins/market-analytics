@@ -190,6 +190,9 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
                     entity_identifier=cik, period_kind="DURATION",
                     start_date=date(2022, 7, 1), end_date=date(2023, 6, 30),
                 ),
+            ])
+            await session.flush()
+            session.add_all([
                 XBRLFilingFact(
                     id=wrong_unit_filing_id, filing_document_id=document_id,
                     fact_ordinal=3,
