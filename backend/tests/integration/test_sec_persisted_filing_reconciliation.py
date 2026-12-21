@@ -149,6 +149,73 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
                 )
                 assert metric_id in {"FIN.OCF", "FIN.CAPEX"}
 
+            # Persisted candidates with the right concept/value but wrong unit
+            # or reporting period must not reconcile.
+            eur_unit_id, prior_context_id = uuid4(), uuid4()
+            wrong_unit_source_id, wrong_period_source_id = uuid4(), uuid4()
+            wrong_unit_filing_id, wrong_period_filing_id = uuid4(), uuid4()
+            session.add_all([
+                FinancialFact(
+                    id=wrong_unit_source_id, company_id=company_id, raw_record_id=raw_id,
+                    cik=cik, external_fact_key=uuid4().hex.ljust(64, "0"),
+                    metric_id="FIN.GROSS_PROFIT", taxonomy="us-gaap", tag="GrossProfit",
+                    value=Decimal(60), unit="USD", currency="USD",
+                    period_kind="DURATION", start_date=date(2023, 7, 1),
+                    end_date=date(2024, 6, 30), fiscal_year=2024, fiscal_period="FY",
+                    form="10-K", accession_number=accession, filed_at=date(2024, 8, 1),
+                    retrieved_at=now, mapping_version="test-v1",
+                ),
+                FinancialFact(
+                    id=wrong_period_source_id, company_id=company_id, raw_record_id=raw_id,
+                    cik=cik, external_fact_key=uuid4().hex.ljust(64, "0"),
+                    metric_id="FIN.OPERATING_INCOME", taxonomy="us-gaap",
+                    tag="OperatingIncomeLoss", value=Decimal(20), unit="USD",
+                    currency="USD", period_kind="DURATION",
+                    start_date=date(2023, 7, 1), end_date=date(2024, 6, 30),
+                    fiscal_year=2024, fiscal_period="FY", form="10-K",
+                    accession_number=accession, filed_at=date(2024, 8, 1),
+                    retrieved_at=now, mapping_version="test-v1",
+                ),
+                XBRLFilingUnit(
+                    id=eur_unit_id, filing_document_id=document_id, unit_ref="EUR",
+                    measures=["{http://www.xbrl.org/2003/iso4217}EUR"],
+                    numerator=[], denominator=[],
+                ),
+                XBRLFilingContext(
+                    id=prior_context_id, filing_document_id=document_id,
+                    context_ref="FY2023", entity_scheme="https://www.sec.gov/CIK",
+                    entity_identifier=cik, period_kind="DURATION",
+                    start_date=date(2022, 7, 1), end_date=date(2023, 6, 30),
+                ),
+                XBRLFilingFact(
+                    id=wrong_unit_filing_id, filing_document_id=document_id,
+                    fact_ordinal=3,
+                    concept_qname="{http://fasb.org/us-gaap/2024}GrossProfit",
+                    context_id=context_id, unit_id=eur_unit_id,
+                    value="60", decimals="-3", is_nil=False,
+                ),
+                XBRLFilingFact(
+                    id=wrong_period_filing_id, filing_document_id=document_id,
+                    fact_ordinal=4,
+                    concept_qname="{http://fasb.org/us-gaap/2024}OperatingIncomeLoss",
+                    context_id=prior_context_id, unit_id=unit_id,
+                    value="20", decimals="-3", is_nil=False,
+                ),
+            ])
+            await session.flush()
+
+            wrong_unit_match = await service.reconcile(
+                session, financial_fact_id=wrong_unit_source_id
+            )
+            assert wrong_unit_match.match.status == FilingFactMatchStatus.NO_MATCH
+            assert wrong_unit_match.match.candidate_count == 0
+
+            wrong_period_match = await service.reconcile(
+                session, financial_fact_id=wrong_period_source_id
+            )
+            assert wrong_period_match.match.status == FilingFactMatchStatus.NO_MATCH
+            assert wrong_period_match.match.candidate_count == 0
+
             session.add(XBRLFilingDimension(
                 context_id=context_id,
                 axis_qname="{https://example.test/taxonomy}RegionAxis",
