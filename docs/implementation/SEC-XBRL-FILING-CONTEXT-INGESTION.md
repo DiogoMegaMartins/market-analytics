@@ -2,47 +2,32 @@
 
 ## Why a second source is required
 
-The SEC Company Facts JSON API is useful for standardized, entity-wide facts, but its observation records do not expose the original XBRL `contextRef` or the dimensions attached to a context. The current `financial_facts` table therefore cannot prove whether an observation is consolidated or segment-specific. A `frame` value is not a substitute for the original context.
+The SEC Company Facts JSON API provides standardized entity-wide observations, but it does not expose the original XBRL `contextRef` or the dimensions attached to a context. The `financial_facts` table therefore cannot establish whether an observation is consolidated or segment-specific. A Company Facts `frame` is not a substitute for the original filing context.
 
-The next ingestion stage must read the XBRL instance document associated with a filing accession. It must preserve the context identifier, entity identifier, instant/duration period, explicit and typed dimensions, unit definition, concept QName, raw value, decimals/precision and filing accession.
+A filing-backed source must preserve the accession, concept QName, context/entity identity, instant or duration period, explicit and typed dimensions, unit definition, raw value and decimals/precision.
 
-## This increment
+## Implemented and merged on main
 
-- Adds a bounded parser for plain XBRL instance XML.
-- Parses context entity and instant/duration period.
-- Preserves explicit and typed dimensions, including whether they occur in `segment` or `scenario`.
-- Parses simple and divided units and context-bound facts.
-- Rejects DTD/entity declarations, oversized payloads, duplicate context/unit IDs and dangling fact references.
-- Uses only synthetic XML fixtures. It does not fetch SEC documents, create database records, or run migrations.
+The following increments are merged and have passed their PR CI and Security gates:
 
-Inline XBRL HTML is intentionally not accepted by this parser. The filing-document resolver must identify the filing's XBRL instance document (for example, from the filing index / XBRL filing metadata) rather than assuming the primary HTML document is the instance.
+- **Parser and resolver foundation (PRs #111–#113):** bounded plain-XBRL parser; expanded QNames; context/entity/period/dimension/unit/fact extraction; accession-scoped archive index resolution; safe filename and XML-root validation; source SHA-256 retention. Inline XBRL HTML is not treated as an instance document.
+- **Append-only persistence (PR #114):** immutable filing document, context, dimension, unit and fact-occurrence records; same-document references; source bytes and provenance; repeated fact ordinals retained.
+- **Transactional parser-to-persistence (PR #115):** composes resolver, parser and persistence in the caller-owned transaction; validates content hash, accession, filename and SEC context CIK; idempotent retry for identical immutable provenance; rejects changed-source conflicts; does not commit the caller's session.
+- **Strict Company Facts matching (PR #116):** exact CIK, accession, US-GAAP concept, unit, period and decimals-aware value checks. Duplicate occurrences remain ambiguous; no consolidated/segment heuristic is applied.
+- **Persisted reconciliation (PRs #117–#123):** read-only matching of persisted Company Facts to filing facts, including OCF and CAPEX. Synthetic PostgreSQL coverage includes CIK, accession, concept, unit, period, decimals, duplicate occurrence and dimensional ambiguity. PR #123 ensures candidate identity comes from the context's own `entity_identifier`, not merely the filing document CIK.
 
-## Resolver increment (in progress)
+Latest reviewed implementation commit: `c226a95ceb9202ae0487d64a85d3cd4d43273ca5` (PR #123). PR CI run #50770115487 and Security run #50770115481 passed on the exact PR head. Post-merge CI run #50771215256 was still running when this document update was prepared; its completion must be verified separately.
 
-The follow-up resolver uses the accession-scoped SEC archive `index.json`, inspects bounded XML candidates, and selects a document only when its root is the XBRL instance namespace. It rejects unsafe filenames, oversized index/instance payloads, excessive candidate counts, and ambiguous filings containing zero or multiple verified instances. The resolved result retains the accession, CIK, source/index URLs, bytes, byte count and SHA-256. Resolution is deterministic and does not infer that the primary HTML document is the instance. The implementation and synthetic tests are being reviewed in a feature PR; this is not yet a controlled SEC ingestion or persistence path.
+All parser/persistence/reconciliation tests use synthetic fixtures and disposable CI PostgreSQL. No live SEC imports or production database operations have been performed.
 
-## Append-only persistence increment (merged into main)
+## Remaining work before controlled issuer reconciliation
 
-The follow-on persistence schema introduces separate immutable records for the verified filing document, contexts, dimensions, units and fact occurrences. It stores the source bytes with SHA-256 and accession provenance; keeps explicit and typed dimensions (including segment/scenario location) separate from the context; preserves unit measures and divided units; and retains repeated fact occurrences by source ordinal rather than collapsing equal concepts or values.
-
-Database constraints bind each fact's context and optional unit to the same filing document, enforce one context/unit reference per document, validate instant/duration period shape and dimension representation, and reject updates/deletes through the existing append-only trigger function. Synthetic PostgreSQL coverage checks cross-document reference rejection and mutation protection. This schema does not yet include the transactional persistence service, Company Facts matching, consolidated-scope policy, or filing-backed reconciliation. The migration is only exercised in disposable CI PostgreSQL; it must not be run against production or Neon production.
-
-## Transactional parser-to-persistence increment (under review)
-
-The next implementation increment composes the accession resolver, bounded XBRL parser and append-only schema in one caller-owned database transaction. It verifies the resolved content SHA-256, accession shape, safe XML filename and SEC CIK consistency for SEC-identified contexts before writing. It inserts the filing document first, then contexts, units, dimensions and fact occurrences with source ordinals preserved. The service uses a nested transaction/savepoint and deliberately does not commit the caller's session.
-
-Accession idempotency is enforced by the database unique key on (CIK, accession). A repeat with identical bytes and immutable provenance returns the existing document without duplicating children. A different hash, company mapping, source/index URL, parser version or filing date raises an explicit conflict; the existing immutable document is never updated. Synthetic PostgreSQL coverage verifies parsing-to-persistence, duplicate fact occurrence preservation, idempotent retry and changed-source conflict. This remains a test-only implementation increment: no live SEC imports or production database operations are authorized.
-
-## Required follow-on before live reconciliation
-
-1. Resolve the filing accession to its XBRL instance document deterministically.
-2. Fetch through the existing SEC client policy (contact-bearing User-Agent, bounded retries/throttle, response-size limit); retain source URL and SHA-256.
-3. Add append-only persistence for filing documents, contexts, units and facts. Keep original Company Facts observations distinct; do not overwrite or infer their context.
-4. Link parsed filing facts to the Company Facts observation only on a verified accession + concept + unit + period + value match. Preserve multiple contexts as separate observations.
-5. Define a documented consolidated-scope policy. Do not select segment facts as consolidated merely because their values appear plausible.
-6. Extend reconciliation for revenue, gross profit, operating income, net income, operating cash flow and CAPEX. Report ambiguous/missing context explicitly.
-7. Validate with synthetic PostgreSQL fixtures and reviewed filing-backed references before any controlled integration import.
+1. **Finish post-merge validation** for commit `c226a95ceb9202ae0487d64a85d3cd4d43273ca5`.
+2. **Define and review a consolidated-scope policy.** Current matcher behavior intentionally returns `AMBIGUOUS / DIMENSIONAL_SCOPE_UNRESOLVED` for every dimensioned candidate, including a single candidate. Do not infer consolidated scope from values, labels, or a guessed dimension allowlist. Any future policy must be explicit, versioned, reviewable and covered by synthetic tests.
+3. **Build a controlled non-production issuer exercise.** Use only approved reference issuer mappings and a dedicated integration database/session. Resolve and persist accession-backed instances, reconcile revenue, gross profit, operating income, net income, operating cash flow and CAPEX, and retain evidence for accession, context/entity, concept, unit, period, dimensions and match outcome.
+4. **Report unresolved outcomes rather than forcing matches.** Missing filing facts, entity mismatch, unsupported units, multiple contexts, dimensional scope and value/period mismatch must remain distinguishable.
+5. **Record reproducible evidence** linked to the reviewed commit, fixture or approved filing reference, database environment and result. Do not close beta-readiness issue #104 until these conditions and the dimensional-scope policy are satisfied.
 
 ## Safety boundary
 
-No production database, production Neon branch, live SEC import, worker, scheduler or external delivery path is used by this parser increment. A later integration exercise requires an explicitly dedicated non-production database and verified existing company UUID mappings.
+This work does not authorize production database access, production Neon migrations, live SEC imports, worker/scheduler activation, external notifications or production load tests. A later controlled integration exercise requires an explicitly dedicated non-production database and verified existing company UUID mappings. Production rollout remains gated separately by issue #103.
