@@ -176,6 +176,9 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
                     accession_number=accession, filed_at=date(2024, 8, 1),
                     retrieved_at=now, mapping_version="test-v1",
                 ),
+            ])
+            await session.flush()
+            session.add_all([
                 XBRLFilingUnit(
                     id=eur_unit_id, filing_document_id=document_id, unit_ref="EUR",
                     measures=["{http://www.xbrl.org/2003/iso4217}EUR"],
