@@ -98,7 +98,7 @@ class SECPersistedFilingReconciliationService:
         for fact, context, unit, document, dimensioned in rows:
             candidates.append(
                 FilingFactCandidate(
-                    cik=document.cik,
+                    cik=context.entity_identifier,
                     accession_number=document.accession_number,
                     concept_qname=fact.concept_qname,
                     unit_measures=tuple(unit.measures) if unit is not None else (),
