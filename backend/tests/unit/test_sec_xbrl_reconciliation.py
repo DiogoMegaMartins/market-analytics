@@ -220,3 +220,21 @@ def test_infinite_decimals_requires_exact_numeric_equality():
     )
     assert exact.status == FilingFactMatchStatus.MATCH
     assert inexact.status == FilingFactMatchStatus.NO_MATCH
+
+
+@pytest.mark.parametrize(
+    ("filing_value", "expected_status"),
+    [
+        ("245122500000", FilingFactMatchStatus.MATCH),
+        ("245122500001", FilingFactMatchStatus.NO_MATCH),
+        ("245121500000", FilingFactMatchStatus.MATCH),
+        ("245121499999", FilingFactMatchStatus.NO_MATCH),
+    ],
+)
+def test_decimals_tolerance_accepts_inclusive_boundary_only(
+    filing_value: str, expected_status: FilingFactMatchStatus
+):
+    result = match_company_facts_observation(
+        observation(), [candidate(value=filing_value, decimals="-6")]
+    )
+    assert result.status == expected_status
