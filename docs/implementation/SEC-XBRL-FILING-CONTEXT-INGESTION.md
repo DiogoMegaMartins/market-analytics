@@ -40,3 +40,15 @@ This work does not authorize production database access, production Neon migrati
 - Post-merge CI run #50775732027 for PR #125 merge commit: backend quality, frontend build, browser E2E, authenticated browser E2E, backend/PostgreSQL and authenticated acceptance passed. Conditional Neon migration and image publication jobs were skipped. Container-image verification was still in progress at the time of this documentation update; do not treat post-merge CI as fully complete until that job succeeds.
 - PR #125 closes a synthetic test-composition gap only. It does not constitute controlled filing-backed evidence for approved real issuers and does not resolve consolidated/dimensional scope.
 - The previous “latest reviewed implementation commit” reference above is historical (PR #123); current main includes the documentation update from PR #124 and the end-to-end synthetic test from PR #125.
+
+
+## Consolidated-scope framework and latest validation (2026-12-21)
+
+- PR #126 corrected the implementation-status record and is merged on `main` at `f981ab6c0300fafa535882fc97fe71a91b0c1c44`. Its PR CI run #50776212028 and Security run #50776212438 passed on the same reviewed head. Post-merge CI run #50778468518 completed successfully, including container-image verification.
+- PR #127 added `docs/implementation/SEC-XBRL-CONSOLIDATED-SCOPE-POLICY.md`, a decision framework for future consolidated-scope rules. It passed CI run #50778753108 and Security run #50778753048 on exact head `add2eec96524e62dbea46ca5807fd81f398fa354`, then was squash-merged to `main` at `46e7120e9bc1df371dda58c4d2ccc37d5660bdf2`.
+- The policy document is a proposal framework only. It does not approve an issuer, axis/member pattern, or allowlist, and does not change runtime behavior. Dimensioned filing candidates remain `AMBIGUOUS / DIMENSIONAL_SCOPE_UNRESOLVED`.
+- The reference universes remain distinct: `SEC_HISTORICAL_UNIVERSE` contains MSFT, KO, COST, CAT and XOM; the FY2024 curated reference fixture contains MSFT, AAPL and KO. Neither list is an implicit approval for controlled filing-context evidence. Explicit issuer selection, company UUID mapping and exact filing accessions remain prerequisites.
+- Post-merge CI run #50779607692 was triggered for merge commit `46e7120e9bc1df371dda58c4d2ccc37d5660bdf2`. At the time of this update it was still running; do not treat post-merge validation as complete until all required jobs, including container-image verification, finish successfully.
+- PR #125's post-merge CI run #50775732027 completed successfully, including container-image verification. Its end-to-end coverage remains synthetic and does not substitute for controlled filing-backed evidence for explicitly approved issuers.
+
+The controlled issuer exercise remains blocked on explicit issuer/accession selection and the collection/review of filing-backed evidence in a dedicated non-production environment. No live SEC imports, production/Neon production access, production migrations, workers, schedulers or external notifications are authorized by this documentation.
