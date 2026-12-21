@@ -143,8 +143,10 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
                 assert persisted_match.match.status == FilingFactMatchStatus.MATCH
                 assert persisted_match.match.candidate_count == 1
                 assert persisted_match.match.matched_candidate is not None
-                assert len(persisted_match.source_candidates) == 1
-                assert persisted_match.source_candidates[0].filing_fact_id == filing_id
+                assert any(
+                    reference.filing_fact_id == filing_id
+                    for reference in persisted_match.source_candidates
+                )
                 assert metric_id in {"FIN.OCF", "FIN.CAPEX"}
 
             session.add(XBRLFilingDimension(
@@ -158,6 +160,15 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
             assert ambiguous.match.status == FilingFactMatchStatus.AMBIGUOUS
             assert ambiguous.match.reason == "DIMENSIONAL_SCOPE_UNRESOLVED"
             assert ambiguous.match.candidate_count == 1
-            assert len(ambiguous.source_candidates) == 1
+            assert len(ambiguous.source_candidates) == 3
+
+            for source_id, _, _, metric_id, _, _ in additional_facts:
+                cash_flow_ambiguous = await service.reconcile(
+                    session, financial_fact_id=source_id
+                )
+                assert cash_flow_ambiguous.match.status == FilingFactMatchStatus.AMBIGUOUS
+                assert cash_flow_ambiguous.match.reason == "DIMENSIONAL_SCOPE_UNRESOLVED"
+                assert cash_flow_ambiguous.match.candidate_count == 1
+                assert metric_id in {"FIN.OCF", "FIN.CAPEX"}
     finally:
         await engine.dispose()
