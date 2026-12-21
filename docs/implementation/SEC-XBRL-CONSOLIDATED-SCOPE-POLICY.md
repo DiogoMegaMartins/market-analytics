@@ -96,3 +96,13 @@ Fixtures may be synthetic or sanitized, but must preserve the relevant expanded 
 ## 8. Safety boundary
 
 This framework does not authorize live SEC imports, production or Neon production access, production migrations, workers/schedulers, external notifications or production load tests. Any future filing-backed issuer exercise must use approved issuer mappings and a dedicated disposable/non-production database/session. Beta-readiness issue #104 remains open until the controlled evidence and policy approval are complete.
+
+
+## 9. Existing repository reference-universe inventory
+
+A repository review found two distinct pre-existing reference sets:
+
+- `SEC_HISTORICAL_UNIVERSE` in `backend/app/orchestration/sec_historical_import.py` lists MSFT, KO, COST, CAT and XOM as the historical import allowlist.
+- `backend/app/data/reference_financials_2024.json` contains FY2024 curated income-statement references for MSFT, AAPL and KO.
+
+These sets are not identical and serve different purposes. The presence of a ticker in either file must not silently approve it for the controlled filing-context exercise or establish a consolidated-scope rule. Before the exercise, the project must record one explicit issuer set, resolve existing company UUID mappings in the dedicated non-production database, and identify the exact filing accessions and fiscal periods to be tested. No company UUIDs or accessions are inferred by this framework.
