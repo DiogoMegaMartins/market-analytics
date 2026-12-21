@@ -31,3 +31,12 @@ All parser/persistence/reconciliation tests use synthetic fixtures and disposabl
 ## Safety boundary
 
 This work does not authorize production database access, production Neon migrations, live SEC imports, worker/scheduler activation, external notifications or production load tests. A later controlled integration exercise requires an explicitly dedicated non-production database and verified existing company UUID mappings. Production rollout remains gated separately by issue #103.
+
+
+## Follow-up validation and end-to-end coverage (2026-12-21)
+
+- PR #124 corrected the implementation-status documentation and is present on `main` at `a21a8742f4d0c89ddeb4f39195ebee83434f7faf`. Its PR CI run #50771415851 and Security run #50771415860 passed on the reviewed head; post-merge CI for PR #123, run #50771215256, completed successfully.
+- PR #125 added a synthetic PostgreSQL end-to-end test composing Company Facts import, transactional parser-to-persistence and persisted reconciliation for revenue, gross profit, operating income, net income, OCF and CAPEX. It was merged at `4ec4b35950fa033838d97ac1d0e6efa2b831c5cc` after CI run #50772805730 and Security run #50772805715 passed on the same head `50b3c25d977bbe50e5184367e28fa42c7833a4ae`.
+- Post-merge CI run #50775732027 for PR #125 merge commit: backend quality, frontend build, browser E2E, authenticated browser E2E, backend/PostgreSQL and authenticated acceptance passed. Conditional Neon migration and image publication jobs were skipped. Container-image verification was still in progress at the time of this documentation update; do not treat post-merge CI as fully complete until that job succeeds.
+- PR #125 closes a synthetic test-composition gap only. It does not constitute controlled filing-backed evidence for approved real issuers and does not resolve consolidated/dimensional scope.
+- The previous “latest reviewed implementation commit” reference above is historical (PR #123); current main includes the documentation update from PR #124 and the end-to-end synthetic test from PR #125.
