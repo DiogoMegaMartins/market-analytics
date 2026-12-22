@@ -52,3 +52,12 @@ This work does not authorize production database access, production Neon migrati
 - PR #125's post-merge CI run #50775732027 completed successfully, including container-image verification. Its end-to-end coverage remains synthetic and does not substitute for controlled filing-backed evidence for explicitly approved issuers.
 
 The controlled issuer exercise remains blocked on explicit issuer/accession selection and the collection/review of filing-backed evidence in a dedicated non-production environment. No live SEC imports, production/Neon production access, production migrations, workers, schedulers or external notifications are authorized by this documentation.
+
+
+## PR #128 and post-merge validation (2026-12-21)
+
+- PR #128 corrected the implementation-status documentation after PRs #126 and #127 and was squash-merged into `main` at `3c3fa0c63c1f3863a93632861f6611d571ec6ab4`. Its PR CI run #50779726256 and Security run #50779726328 passed on the same reviewed head `8524c8b70c56a799d7f96f912f68fa1bda6efa6e`.
+- Post-merge CI run #50780293570 completed successfully on the PR #128 merge commit. Backend quality, frontend build, browser E2E, authenticated browser E2E, backend/PostgreSQL (including migration upgrade/downgrade and integration-test execution guard), authenticated acceptance and verify-container-images all passed. Conditional Neon integration migrations and container-image publication were skipped for this push event.
+- This confirms general post-merge CI only. It does not provide controlled filing-backed evidence for approved issuers/accessions and does not approve any consolidated/dimensional scope rule.
+- Current gates remain: explicit issuer/company UUID/accession selection; controlled non-production filing-backed reconciliation for all six metrics; and a reviewed, versioned dimensional/consolidated-scope policy. The matcher remains fail-closed for dimensioned candidates.
+- No live SEC imports, production/Neon production access, production migrations, workers, schedulers or external notifications were used. Issue #104 remains open; beta readiness is not declared.
