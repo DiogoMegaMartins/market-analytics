@@ -61,3 +61,12 @@ The controlled issuer exercise remains blocked on explicit issuer/accession sele
 - This confirms general post-merge CI only. It does not provide controlled filing-backed evidence for approved issuers/accessions and does not approve any consolidated/dimensional scope rule.
 - Current gates remain: explicit issuer/company UUID/accession selection; controlled non-production filing-backed reconciliation for all six metrics; and a reviewed, versioned dimensional/consolidated-scope policy. The matcher remains fail-closed for dimensioned candidates.
 - No live SEC imports, production/Neon production access, production migrations, workers, schedulers or external notifications were used. Issue #104 remains open; beta readiness is not declared.
+
+
+## PR #129 post-merge validation (2026-12-22)
+
+- PR #129 is integrated into `main` at `d538ed564fd46740cddecd767a9da880d1faf38a`.
+- Post-merge CI run #51131042409 completed successfully on that exact commit. The required jobs passed: backend quality, frontend build, browser E2E, authenticated browser E2E, backend/PostgreSQL (including isolated migrations, downgrade/upgrade, integration tests and schema verification), authenticated acceptance, and container-image verification (API/frontend image builds and HIGH/CRITICAL vulnerability scans).
+- Conditional `neon-integration-migrations` and `publish-container-images` jobs were skipped for this push event. No production migration or image publication was performed.
+- This is general post-merge CI evidence, not the controlled issuer exercise. The remaining gates are unchanged: explicitly approved issuer/company UUID/exact accession selection; filing-backed non-production reconciliation for revenue, gross profit, operating income, net income, OCF and CAPEX; and an explicitly reviewed/versioned dimensional/consolidated-scope policy. The matcher remains fail-closed for dimensioned candidates.
+- No live SEC imports, production/Neon production access, production migrations, workers, schedulers or external notifications were used. Issue #104 remains open; beta readiness is not declared.
