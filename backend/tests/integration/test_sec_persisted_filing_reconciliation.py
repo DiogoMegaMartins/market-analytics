@@ -250,12 +250,21 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
             assert wrong_period_match.match.status == FilingFactMatchStatus.NO_MATCH
             assert wrong_period_match.match.candidate_count == 0
 
-            session.add(XBRLFilingDimension(
-                context_id=context_id,
-                axis_qname="{https://example.test/taxonomy}RegionAxis",
-                member_qname="{https://example.test/taxonomy}NorthMember",
-                dimension_kind="EXPLICIT", location="segment",
-            ))
+            session.add_all([
+                XBRLFilingDimension(
+                    context_id=context_id,
+                    axis_qname="{https://example.test/taxonomy}RegionAxis",
+                    member_qname="{https://example.test/taxonomy}NorthMember",
+                    dimension_kind="EXPLICIT", location="segment",
+                ),
+                XBRLFilingDimension(
+                    context_id=context_id,
+                    axis_qname="{https://example.test/taxonomy}ProductAxis",
+                    member_qname=None,
+                    dimension_kind="TYPED", location="scenario",
+                    typed_value_xml="<Product>Cloud</Product>",
+                ),
+            ])
             await session.flush()
             ambiguous = await service.reconcile(session, financial_fact_id=financial_id)
             assert ambiguous.match.status == FilingFactMatchStatus.AMBIGUOUS
