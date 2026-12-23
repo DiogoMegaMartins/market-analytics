@@ -14,6 +14,7 @@ from xml.etree import ElementTree as ET
 
 DEFAULT_MAX_BYTES = 50 * 1024 * 1024
 XBRLI_NAMESPACE = "http://www.xbrl.org/2003/instance"
+XBRLDI_NAMESPACE = "http://xbrl.org/2006/xbrldi"
 _FORBIDDEN_DECLARATIONS = (b"<!DOCTYPE", b"<!ENTITY")
 
 
@@ -157,13 +158,26 @@ def _parse_context(node: ET.Element, namespaces: dict[str, str]) -> XBRLContext:
             container = _child(node, "scenario")
         if container is None:
             continue
+        if container.text and container.text.strip():
+            raise SECXBRLParseError(
+                f"Context {context_id!r} has unclassified text in {location}"
+            )
         for member in container:
             kind = _local_name(member.tag)
+            expected_tag = f"{{{XBRLDI_NAMESPACE}}}{kind}"
+            if kind not in {"explicitMember", "typedMember"} or member.tag != expected_tag:
+                raise SECXBRLParseError(
+                    f"Context {context_id!r} has unsupported {location} content"
+                )
+            if member.tail and member.tail.strip():
+                raise SECXBRLParseError(
+                    f"Context {context_id!r} has unclassified text in {location}"
+                )
             if kind == "explicitMember":
                 axis = _expanded_qname(member.attrib.get("dimension", ""), namespaces, "dimension axis")
                 member_qname = _expanded_qname("".join(member.itertext()), namespaces, "dimension member")
                 dimensions.append(XBRLDimension(axis, member_qname, "EXPLICIT", location))
-            elif kind == "typedMember":
+            else:
                 axis = _expanded_qname(member.attrib.get("dimension", ""), namespaces, "dimension axis")
                 typed_value = next(iter(member), None)
                 typed_xml = ET.tostring(typed_value, encoding="unicode") if typed_value is not None else ""
