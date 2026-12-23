@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.financial_data import (
     FinancialFact,
+    SECRawCompanyFacts,
     XBRLFilingContext,
     XBRLFilingDimension,
     XBRLFilingDocument,
@@ -65,6 +66,23 @@ class SECPersistedFilingReconciliationService:
                     status=FilingFactMatchStatus.NO_MATCH,
                     candidate_count=0,
                     reason="MISSING_ACCESSION",
+                ),
+                source_candidates=(),
+            )
+
+        raw_record = await session.get(SECRawCompanyFacts, financial_fact.raw_record_id)
+        if (
+            raw_record is None
+            or raw_record.company_id != financial_fact.company_id
+            or raw_record.cik != financial_fact.cik
+            or raw_record.provider != "SEC"
+        ):
+            return PersistedFilingReconciliationResult(
+                financial_fact_id=financial_fact.id,
+                match=FilingFactMatchResult(
+                    status=FilingFactMatchStatus.NO_MATCH,
+                    candidate_count=0,
+                    reason="RAW_SOURCE_IDENTITY_MISMATCH",
                 ),
                 source_candidates=(),
             )

@@ -341,3 +341,53 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
                 assert metric_id in {"FIN.OCF", "FIN.CAPEX"}
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_reconciliation_rejects_financial_fact_linked_to_another_company_raw_payload() -> None:
+    engine = create_async_engine(DATABASE_URL)
+    factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    company_id, raw_owner_id, raw_id, financial_id = (
+        uuid4(), uuid4(), uuid4(), uuid4()
+    )
+    cik = str(uuid4().int % 10_000_000_000).zfill(10)
+    now = datetime.now(UTC)
+    try:
+        async with factory() as session, session.begin():
+            for identifier, name in (
+                (company_id, "Financial fact synthetic owner"),
+                (raw_owner_id, "Raw payload synthetic owner"),
+            ):
+                await session.execute(text(
+                    "INSERT INTO companies (id, legal_name, status, created_at, updated_at) "
+                    "VALUES (:id, :name, 'ACTIVE', now(), now())"
+                ), {"id": identifier, "name": name})
+            session.add(SECRawCompanyFacts(
+                id=raw_id, company_id=raw_owner_id, cik=cik, provider="SEC",
+                source_url=f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json",
+                payload_hash="d" * 64, payload_text="{}", retrieved_at=now,
+                connector_version="test-v1",
+            ))
+            await session.flush()
+            session.add(FinancialFact(
+                id=financial_id, company_id=company_id, raw_record_id=raw_id,
+                cik=cik, external_fact_key=uuid4().hex.ljust(64, "0"),
+                metric_id="FIN.REVENUE", taxonomy="us-gaap", tag="Revenues",
+                value=Decimal(100), unit="USD", currency="USD",
+                period_kind="DURATION", start_date=date(2025, 1, 1),
+                end_date=date(2025, 12, 31), fiscal_year=2025, fiscal_period="FY",
+                form="10-K", accession_number=f"{cik}-26-000001",
+                filed_at=date(2026, 2, 1), retrieved_at=now, mapping_version="test-v1",
+            ))
+            await session.flush()
+
+            result = await SECPersistedFilingReconciliationService().reconcile(
+                session, financial_fact_id=financial_id
+            )
+            assert result.match.status == FilingFactMatchStatus.NO_MATCH
+            assert result.match.candidate_count == 0
+            assert result.match.reason == "RAW_SOURCE_IDENTITY_MISMATCH"
+            assert result.source_candidates == ()
+    finally:
+        await engine.dispose()

@@ -117,13 +117,23 @@ class SECCompanyFactsImportService:
         ).returning(SECRawCompanyFacts.id)
         raw_record_id = (await session.execute(raw_statement)).scalar_one_or_none()
         if raw_record_id is None:
-            raw_record_id = await session.scalar(select(SECRawCompanyFacts.id).where(
+            existing_raw_record = await session.scalar(select(SECRawCompanyFacts).where(
                 SECRawCompanyFacts.cik == padded_cik,
                 SECRawCompanyFacts.payload_hash == payload_hash,
             ))
-        if raw_record_id is None:
-            await session.rollback()
-            raise RuntimeError("Could not persist SEC raw payload")
+            if existing_raw_record is None:
+                await session.rollback()
+                raise RuntimeError("Could not persist SEC raw payload")
+            if (
+                existing_raw_record.company_id != company_id
+                or existing_raw_record.cik != padded_cik
+                or existing_raw_record.provider != "SEC"
+            ):
+                raise ValueError(
+                    "SEC raw Company Facts payload is already associated with a different "
+                    "company, CIK or provider"
+                )
+            raw_record_id = existing_raw_record.id
 
         imported = 0
         skipped = 0
