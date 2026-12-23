@@ -9,7 +9,6 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.models.identity import AssetIdentifier, IdentifierType, VerificationStatus
 from app.models.financial_data import (
     XBRLFilingContext,
     XBRLFilingDimension,
@@ -17,6 +16,7 @@ from app.models.financial_data import (
     XBRLFilingFact,
     XBRLFilingUnit,
 )
+from app.models.identity import AssetIdentifier, IdentifierType, VerificationStatus
 
 DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not DATABASE_URL, reason="TEST_DATABASE_URL is not configured")
