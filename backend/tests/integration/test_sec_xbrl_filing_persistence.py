@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from app.models.identity import AssetIdentifier, IdentifierType, VerificationStatus
 from app.models.financial_data import (
     XBRLFilingContext,
     XBRLFilingDimension,
@@ -177,6 +178,24 @@ async def test_transactional_service_persists_parser_output_idempotently() -> No
                 "INSERT INTO companies (id, legal_name, status, created_at, updated_at) "
                 "VALUES (:id, 'Synthetic transactional issuer', 'ACTIVE', now(), now())"
             ), {"id": company_id})
+            wrong_company_id = uuid4()
+            await session.execute(text(
+                "INSERT INTO companies (id, legal_name, status, created_at, updated_at) "
+                "VALUES (:id, 'Wrong synthetic issuer', 'ACTIVE', now(), now())"
+            ), {"id": wrong_company_id})
+            session.add(AssetIdentifier(
+                company_id=company_id,
+                identifier_type=IdentifierType.CIK.value,
+                value=cik,
+                verification_status=VerificationStatus.VERIFIED.value,
+                source_name="synthetic test fixture",
+            ))
+            await session.flush()
+            with pytest.raises(ValueError, match="verified.*CIK"):
+                await service.persist(
+                    session, company_id=wrong_company_id, resolution=resolution,
+                    filed_at=date(2024, 8, 1),
+                )
             first = await service.persist(
                 session, company_id=company_id, resolution=resolution,
                 filed_at=date(2024, 8, 1),
