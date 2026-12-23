@@ -125,19 +125,30 @@ def _parse_context(node: ET.Element, namespaces: dict[str, str]) -> XBRLContext:
     period_node = _child(node, "period")
     if period_node is None:
         raise SECXBRLParseError(f"Context {context_id!r} has no period")
-    instant_node = _child(period_node, "instant")
-    start_node = _child(period_node, "startDate")
-    end_node = _child(period_node, "endDate")
-    if instant_node is not None:
-        period = XBRLPeriod(None, None, _parse_date(_required_text(instant_node, "instant"), "instant"))
-    elif start_node is not None and end_node is not None:
+    period_children = [
+        _local_name(child.tag)
+        for child in period_node
+        if _local_name(child.tag) in {"instant", "startDate", "endDate"}
+    ]
+    if period_children == ["instant"]:
+        instant_node = _child(period_node, "instant")
+        period = XBRLPeriod(
+            None,
+            None,
+            _parse_date(_required_text(instant_node, "instant"), "instant"),
+        )
+    elif sorted(period_children) == ["endDate", "startDate"]:
+        start_node = _child(period_node, "startDate")
+        end_node = _child(period_node, "endDate")
         start = _parse_date(_required_text(start_node, "startDate"), "startDate")
         end = _parse_date(_required_text(end_node, "endDate"), "endDate")
         if start > end:
             raise SECXBRLParseError(f"Context {context_id!r} starts after it ends")
         period = XBRLPeriod(start, end, None)
     else:
-        raise SECXBRLParseError(f"Context {context_id!r} has an invalid period")
+        raise SECXBRLParseError(
+            f"Context {context_id!r} has an invalid or ambiguous period"
+        )
 
     dimensions: list[XBRLDimension] = []
     for location in ("segment", "scenario"):
@@ -245,7 +256,7 @@ def parse_xbrl_instance(xml_bytes: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES)
         unit_id = node.attrib.get("unitRef")
         if unit_id is not None and unit_id not in units:
             raise SECXBRLParseError(f"Fact references unknown unit: {unit_id}")
-        nil = node.attrib.get("{http://www.w3.org/2001/XMLSchema-instance}nil", "false").lower()
+        nil = node.attrib.get("{http://www.w3.org/2001/XMLSchema-instance}nil", "false")
         if nil not in {"true", "false", "1", "0"}:
             raise SECXBRLParseError("Fact has an invalid xsi:nil value")
         value = "".join(node.itertext()).strip() or None

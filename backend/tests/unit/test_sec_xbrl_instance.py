@@ -123,3 +123,35 @@ def test_rejects_unbound_prefix_in_dimension_qname():
         "Unbound or invalid QName",
         lambda: xbrl_instance.parse_xbrl_instance(xml),
     )
+
+
+def test_rejects_ambiguous_context_period_shapes():
+    invalid_periods = [
+        "<instant>2024-12-31</instant><startDate>2024-01-01</startDate><endDate>2024-12-31</endDate>",
+        "<instant>2024-12-31</instant><instant>2024-12-30</instant>",
+        "<startDate>2024-01-01</startDate>",
+        "<startDate>2024-01-01</startDate><endDate>2024-12-31</endDate><endDate>2024-12-30</endDate>",
+    ]
+    for period_content in invalid_periods:
+        xml = (
+            '<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance">'
+            '<xbrli:context id="bad"><xbrli:entity>'
+            '<xbrli:identifier scheme="https://www.sec.gov/CIK">0000000001</xbrli:identifier>'
+            '</xbrli:entity><xbrli:period>'
+            f"{period_content}"
+            '</xbrli:period></xbrli:context></xbrli:xbrl>'
+        ).encode()
+        assert_raises(
+            xbrl_instance.SECXBRLParseError,
+            "invalid or ambiguous period",
+            lambda xml=xml: xbrl_instance.parse_xbrl_instance(xml),
+        )
+
+
+def test_rejects_non_schema_xsi_nil_boolean_lexical_values():
+    xml = XML.replace(b'xsi:nil="true"', b'xsi:nil="TRUE"')
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "invalid xsi:nil",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
