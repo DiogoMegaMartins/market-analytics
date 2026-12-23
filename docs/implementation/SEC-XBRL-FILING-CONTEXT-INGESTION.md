@@ -110,3 +110,13 @@ The controlled issuer exercise remains blocked on explicit issuer/accession sele
 - PR #133 post-merge CI run #51372658979 also completed successfully on merge commit `7b125ec554ab76a9bf82837d3dddebdb283a74c6`.
 - These are documentation and synthetic-test validation results only. They do not constitute controlled filing-backed evidence for approved issuers/accessions and do not implement or approve a consolidated/dimensional-scope policy. The matcher remains fail-closed for dimensioned candidates.
 - Issue #104 remains open. The remaining gates are explicit issuer/company UUID/exact accession selection, controlled non-production filing-backed reconciliation for all six metrics, and a reviewed/versioned dimensional/consolidated-scope policy. No live SEC imports, production/Neon production access, production migrations, workers, schedulers or external notifications were used.
+
+
+## PR #136 post-merge validation (2026-12-23)
+
+- PR #136 validates the XBRL context `entity_scheme` before using `entity_identifier` as a SEC CIK for persisted reconciliation. Only `http://www.sec.gov/CIK` and `https://www.sec.gov/CIK` are eligible; other schemes remain visible as source occurrences but cannot match.
+- PR #136 was squash-merged into `main` at `48baeb40899b991962f129f066e29addc30eaaee`.
+- Post-merge CI run #51407799845 completed successfully on that exact merge commit: backend quality, frontend build, browser E2E, authenticated browser E2E, backend/PostgreSQL, authenticated acceptance and verify-container-images passed. Neon integration migrations and container-image publication were skipped.
+- PR-level CI run #51402794630 and Security run #51402794655 passed on exact head `c956ef3bd28590f43f630e5707cd0c49de197d83`.
+- Regression coverage uses synthetic PostgreSQL data with the same numeric identifier under an unrelated entity scheme. No live SEC imports, production access, schema changes or migrations were involved.
+- This strengthens issuer identity validation but does not complete controlled filing-backed reconciliation for approved issuers/accessions, nor implement/approve the consolidated and dimensional-scope policy. Issue #104 remains open.
