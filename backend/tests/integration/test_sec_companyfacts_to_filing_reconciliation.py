@@ -121,6 +121,9 @@ async def test_synthetic_companyfacts_import_reconciles_to_persisted_filing_fact
                 await SECCompanyFactsImportService(
                     SyntheticCompanyFactsClient()
                 ).import_company(session, company_id=duplicate_company_id, cik=cik)
+            # Rejected raw-payload reuse rolls back the transaction opened by
+            # the caller's company insert, leaving the session reusable.
+            assert not session.in_transaction()
 
             session.add(AssetIdentifier(
                 company_id=company_id,
