@@ -130,3 +130,12 @@ The controlled issuer exercise remains blocked on explicit issuer/accession sele
 - PR-level CI run #51418951332 and Security run #51418951374 passed on exact head `7806991e9bd109fbc6bb5845897869b09ccc6800`.
 - These are synthetic identity-validity tests; they do not establish approved issuer/accession selection or live filing-backed evidence for the six financial metrics. No live SEC imports or production access were involved.
 - Issue #104 remains open pending controlled non-production filing-backed reconciliation and a reviewed/versioned dimensional/consolidated-scope policy.
+
+
+## PR #141 post-merge validation (2026-12-23)
+
+- PR #141 adds synthetic PostgreSQL coverage for inclusive filing-date boundaries in verified company CIK ownership: `valid_from == filed_at` and `valid_to == filed_at` are both accepted.
+- PR #141 was squash-merged into `main` at `d984adf82eebb6788bfbfda16d97f01aef96fbff`.
+- Post-merge CI run #51427633678 completed successfully on that exact merge commit: backend quality, frontend build, browser E2E, authenticated browser E2E, backend/PostgreSQL, authenticated acceptance and verify-container-images passed. Neon integration migrations and container-image publication were skipped.
+- PR-level CI run #51424947976 and Security run #51424947923 passed on exact head `f527f3052e01bcca4432df80927c96b9f9ef2f03`.
+- This verifies inclusive date-boundary behavior in synthetic PostgreSQL tests only. It does not complete controlled filing-backed reconciliation for approved issuers/accessions or implement an approved dimensional/consolidated-scope policy. No live SEC imports or production access were involved; issue #104 remains open.
