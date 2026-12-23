@@ -41,6 +41,14 @@ class PersistedFilingReconciliationResult:
     source_candidates: tuple[PersistedFilingFactReference, ...]
 
 
+SEC_CIK_ENTITY_SCHEMES = frozenset(
+    {
+        "http://www.sec.gov/CIK",
+        "https://www.sec.gov/CIK",
+    }
+)
+
+
 class SECPersistedFilingReconciliationService:
     """Build candidates from immutable persisted rows and run the strict pure matcher."""
 
@@ -98,7 +106,13 @@ class SECPersistedFilingReconciliationService:
         for fact, context, unit, document, dimensioned in rows:
             candidates.append(
                 FilingFactCandidate(
-                    cik=context.entity_identifier,
+                    # A numeric identifier is not enough: the context must explicitly
+                    # identify the SEC CIK namespace before it can match Company Facts.
+                    cik=(
+                        context.entity_identifier
+                        if context.entity_scheme in SEC_CIK_ENTITY_SCHEMES
+                        else ""
+                    ),
                     accession_number=document.accession_number,
                     concept_qname=fact.concept_qname,
                     unit_measures=tuple(unit.measures) if unit is not None else (),
