@@ -100,3 +100,13 @@ The controlled issuer exercise remains blocked on explicit issuer/accession sele
 - PR #133 was squash-merged into `main` at `7b125ec554ab76a9bf82837d3dddebdb283a74c6`.
 - This is test-only coverage. It does not change runtime matching or schema and does not provide controlled filing-backed evidence for approved issuers. Post-merge CI for the merge commit remains pending confirmation.
 - Issue #104 remains open. Controlled non-production filing-backed reconciliation for all six metrics and an approved/versioned dimensional/consolidated-scope policy remain required. No live SEC imports or production access were used.
+
+
+## PR #134 post-merge validation (2026-12-23)
+
+- PR #134 documented the persisted nil-fact reconciliation coverage and the successful post-merge validation of PR #133. It was squash-merged into `main` at `4e9468c31403f815db14d8fa9ce3ab388147e90e`.
+- Post-merge CI run #51385648838 completed successfully on that exact merge commit. Backend quality, frontend build, browser E2E, authenticated browser E2E, backend/PostgreSQL, authenticated acceptance and verify-container-images all passed. Conditional Neon integration migrations and container-image publication were skipped.
+- PR #134's own CI run #51372797660 and Security run #51372797656 had passed on exact head `df41f07271265acef758eef1b05bf3eacb3a4df6`.
+- PR #133 post-merge CI run #51372658979 also completed successfully on merge commit `7b125ec554ab76a9bf82837d3dddebdb283a74c6`.
+- These are documentation and synthetic-test validation results only. They do not constitute controlled filing-backed evidence for approved issuers/accessions and do not implement or approve a consolidated/dimensional-scope policy. The matcher remains fail-closed for dimensioned candidates.
+- Issue #104 remains open. The remaining gates are explicit issuer/company UUID/exact accession selection, controlled non-production filing-backed reconciliation for all six metrics, and a reviewed/versioned dimensional/consolidated-scope policy. No live SEC imports, production/Neon production access, production migrations, workers, schedulers or external notifications were used.
