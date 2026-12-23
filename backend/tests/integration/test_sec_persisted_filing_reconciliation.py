@@ -329,7 +329,7 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
             assert ambiguous.match.status == FilingFactMatchStatus.AMBIGUOUS
             assert ambiguous.match.reason == "DIMENSIONAL_SCOPE_UNRESOLVED"
             assert ambiguous.match.candidate_count == 1
-            assert len(ambiguous.source_candidates) == 7
+            assert len(ambiguous.source_candidates) == 8
 
             for source_id, _, _, metric_id, _, _ in additional_facts:
                 cash_flow_ambiguous = await service.reconcile(
