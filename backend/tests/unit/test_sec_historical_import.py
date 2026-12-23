@@ -11,8 +11,12 @@ from app.orchestration.sec_historical_import import (
 
 
 class FakeSession:
-    def __init__(self) -> None:
+    def __init__(self, *, has_verified_cik: bool = True) -> None:
         self.rollbacks = 0
+        self.has_verified_cik = has_verified_cik
+
+    async def scalar(self, statement):
+        return uuid4() if self.has_verified_cik else None
 
     async def rollback(self) -> None:
         self.rollbacks += 1
@@ -90,3 +94,18 @@ async def test_orchestrator_rejects_unapproved_ticker_cik_pair() -> None:
         await SECHistoricalImportOrchestrator(FakeImporter()).import_targets(
             FakeSession(), [target],
         )
+
+
+
+@pytest.mark.asyncio
+async def test_orchestrator_rejects_company_uuid_without_matching_verified_cik() -> None:
+    session = FakeSession(has_verified_cik=False)
+    importer = FakeImporter()
+    targets = build_default_sec_targets({"MSFT": uuid4(), "KO": uuid4()})
+
+    results = await SECHistoricalImportOrchestrator(importer).import_targets(session, targets)
+
+    assert importer.calls == []
+    assert [result.status for result in results] == ["FAILED", "FAILED"]
+    assert {result.error_type for result in results} == {"CompanyCIKIdentityMismatch"}
+    assert session.rollbacks == 2
