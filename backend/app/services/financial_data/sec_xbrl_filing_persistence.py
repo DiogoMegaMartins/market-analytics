@@ -91,7 +91,7 @@ class SECXBRLFilingPersistenceService:
             raise ValueError("Invalid XBRL instance filename")
         filing_archive_url = (
             "https://www.sec.gov/Archives/edgar/data/"
-            f"{int(cik)}/{resolution.accession_number.replace(chr(45), chr(0))}"
+            f"{int(cik)}/{resolution.accession_number.replace("-", "")}"
         )
         expected_source_url = f"{filing_archive_url}/{resolution.filename}"
         expected_index_url = f"{filing_archive_url}/index.json"
