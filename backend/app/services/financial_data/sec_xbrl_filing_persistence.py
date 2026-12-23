@@ -7,10 +7,11 @@ from datetime import UTC, date, datetime
 from hashlib import sha256
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.identity import AssetIdentifier, IdentifierType, VerificationStatus
 from app.models.financial_data import (
     XBRLFilingContext,
     XBRLFilingDimension,
@@ -64,6 +65,25 @@ class SECXBRLFilingPersistenceService:
             raise ValueError("Invalid SEC accession number")
         if resolution.accession_number[:10] != cik:
             raise ValueError("SEC accession CIK does not match the resolved filing CIK")
+        if filed_at is None:
+            raise ValueError("Filing date is required to verify the company's CIK mapping")
+        verified_cik_ids = (
+            await session.scalars(
+                select(AssetIdentifier.id).where(
+                    AssetIdentifier.company_id == company_id,
+                    AssetIdentifier.identifier_type == IdentifierType.CIK.value,
+                    AssetIdentifier.value == cik,
+                    AssetIdentifier.verification_status == VerificationStatus.VERIFIED.value,
+                    or_(AssetIdentifier.valid_from.is_(None), AssetIdentifier.valid_from <= filed_at),
+                    or_(AssetIdentifier.valid_to.is_(None), AssetIdentifier.valid_to >= filed_at),
+                )
+            )
+        ).all()
+        if len(verified_cik_ids) != 1:
+            raise ValueError(
+                "Company must have exactly one verified, filing-date-valid CIK identifier "
+                "matching the XBRL filing"
+            )
         if (
             not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*\.xml", resolution.filename, re.IGNORECASE)
             or ".." in resolution.filename
