@@ -271,3 +271,94 @@ async def test_transactional_service_persists_parser_output_idempotently() -> No
             assert rows.all() == [(0, "100"), (1, "100")]
     finally:
         await engine.dispose()
+
+
+
+@pytest.mark.asyncio
+async def test_filing_date_is_inclusive_for_cik_validity_boundaries() -> None:
+    from dataclasses import replace
+
+    from app.services.business_quality.sec_xbrl_instance import XBRLInstanceResolution
+    from app.services.financial_data.sec_xbrl_filing_persistence import (
+        SECXBRLFilingPersistenceService,
+    )
+
+    engine = create_async_engine(DATABASE_URL)
+    factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    filing_date = date(2024, 8, 1)
+    cik = str(uuid4().int % 10_000_000_000).zfill(10)
+    accession_start = f"{cik}-24-000021"
+    accession_end = f"{cik}-24-000022"
+    start_company_id, end_company_id = uuid4(), uuid4()
+    xml_template = b"""<?xml version="1.0"?>
+    <xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance"
+      xmlns:us-gaap="http://fasb.org/us-gaap/2024">
+      <xbrli:context id="FY2024">
+        <xbrli:entity><xbrli:identifier scheme="https://www.sec.gov/CIK">0000789019</xbrli:identifier></xbrli:entity>
+        <xbrli:period><xbrli:startDate>2023-07-01</xbrli:startDate><xbrli:endDate>2024-06-30</xbrli:endDate></xbrli:period>
+      </xbrli:context>
+      <us-gaap:Revenue contextRef="FY2024" decimals="-3">100</us-gaap:Revenue>
+    </xbrli:xbrl>"""
+    xml = xml_template.replace(b"0000789019", cik.encode())
+    digest = hashlib.sha256(xml).hexdigest()
+
+    def resolution(accession_number: str) -> XBRLInstanceResolution:
+        return XBRLInstanceResolution(
+            cik=cik,
+            accession_number=accession_number,
+            filename="boundary-instance.xml",
+            url=f"https://www.sec.gov/Archives/edgar/data/{cik}/{accession_number}/boundary-instance.xml",
+            index_url=f"https://www.sec.gov/Archives/edgar/data/{cik}/{accession_number}/index.json",
+            content=xml,
+            sha256=digest,
+        )
+
+    service = SECXBRLFilingPersistenceService()
+    try:
+        async with factory() as session, session.begin():
+            for company_id, name in (
+                (start_company_id, "Inclusive valid_from issuer"),
+                (end_company_id, "Inclusive valid_to issuer"),
+            ):
+                await session.execute(text(
+                    "INSERT INTO companies (id, legal_name, status, created_at, updated_at) "
+                    "VALUES (:id, :name, 'ACTIVE', now(), now())"
+                ), {"id": company_id, "name": name})
+            session.add_all([
+                AssetIdentifier(
+                    company_id=start_company_id,
+                    identifier_type=IdentifierType.CIK.value,
+                    value=cik,
+                    verification_status=VerificationStatus.VERIFIED.value,
+                    valid_from=filing_date,
+                    valid_to=None,
+                    source_name="synthetic inclusive start boundary",
+                ),
+                AssetIdentifier(
+                    company_id=end_company_id,
+                    identifier_type=IdentifierType.CIK.value,
+                    value=cik,
+                    verification_status=VerificationStatus.VERIFIED.value,
+                    valid_from=date(2024, 7, 1),
+                    valid_to=filing_date,
+                    source_name="synthetic inclusive end boundary",
+                ),
+            ])
+            await session.flush()
+
+            start_result = await service.persist(
+                session,
+                company_id=start_company_id,
+                resolution=resolution(accession_start),
+                filed_at=filing_date,
+            )
+            end_result = await service.persist(
+                session,
+                company_id=end_company_id,
+                resolution=resolution(accession_end),
+                filed_at=filing_date,
+            )
+            assert start_result.created is True
+            assert end_result.created is True
+    finally:
+        await engine.dispose()
