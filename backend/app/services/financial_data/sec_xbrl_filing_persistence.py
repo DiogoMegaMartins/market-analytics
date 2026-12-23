@@ -89,6 +89,14 @@ class SECXBRLFilingPersistenceService:
             or ".." in resolution.filename
         ):
             raise ValueError("Invalid XBRL instance filename")
+        filing_archive_url = (
+            "https://www.sec.gov/Archives/edgar/data/"
+            f"{int(cik)}/{resolution.accession_number.replace(chr(45), chr(0))}"
+        )
+        expected_source_url = f"{filing_archive_url}/{resolution.filename}"
+        expected_index_url = f"{filing_archive_url}/index.json"
+        if resolution.url != expected_source_url or resolution.index_url != expected_index_url:
+            raise ValueError("XBRL source URLs do not match the SEC filing CIK and accession")
         digest = sha256(resolution.content).hexdigest()
         if digest != resolution.sha256:
             raise ValueError("Resolved XBRL content SHA-256 does not match its bytes")
