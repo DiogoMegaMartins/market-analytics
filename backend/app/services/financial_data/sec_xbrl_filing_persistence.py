@@ -97,10 +97,14 @@ class SECXBRLFilingPersistenceService:
         # SEC filing contexts should identify the issuer CIK. Do not silently persist
         # a document whose SEC entity identifiers disagree with the accession CIK.
         for context in parsed.contexts:
-            if (
-                "sec.gov/cik" in context.entity_scheme.casefold()
-                and SECClient.normalize_cik(context.entity_identifier) != cik
-            ):
+            if context.entity_scheme not in {
+                "http://www.sec.gov/CIK",
+                "https://www.sec.gov/CIK",
+            }:
+                raise ValueError(
+                    f"XBRL context {context.context_id!r} uses an unsupported SEC CIK entity scheme"
+                )
+            if SECClient.normalize_cik(context.entity_identifier) != cik:
                 raise ValueError(
                     f"XBRL context {context.context_id!r} entity CIK does not match filing CIK"
                 )
