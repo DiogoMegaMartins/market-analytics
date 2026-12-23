@@ -276,8 +276,6 @@ async def test_transactional_service_persists_parser_output_idempotently() -> No
 
 @pytest.mark.asyncio
 async def test_filing_date_is_inclusive_for_cik_validity_boundaries() -> None:
-    from dataclasses import replace
-
     from app.services.business_quality.sec_xbrl_instance import XBRLInstanceResolution
     from app.services.financial_data.sec_xbrl_filing_persistence import (
         SECXBRLFilingPersistenceService,
