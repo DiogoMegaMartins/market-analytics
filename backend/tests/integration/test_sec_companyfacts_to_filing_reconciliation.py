@@ -10,6 +10,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.models.financial_data import FinancialFact
+from app.models.identity import AssetIdentifier, IdentifierType, VerificationStatus
 from app.services.business_quality.sec_xbrl_instance import XBRLInstanceResolution
 from app.services.financial_data.sec_company_facts import SECCompanyFactsImportService
 from app.services.financial_data.sec_persisted_filing_reconciliation import (
@@ -110,6 +111,15 @@ async def test_synthetic_companyfacts_import_reconciles_to_persisted_filing_fact
             assert imported["imported_facts"] == 6
             assert imported["normalized_facts"] == 6
             assert imported["skipped_observations"] == 0
+
+            session.add(AssetIdentifier(
+                company_id=company_id,
+                identifier_type=IdentifierType.CIK.value,
+                value=cik,
+                verification_status=VerificationStatus.VERIFIED.value,
+                source_name="synthetic test fixture",
+            ))
+            await session.flush()
 
             persisted = await SECXBRLFilingPersistenceService().persist(
                 session,
