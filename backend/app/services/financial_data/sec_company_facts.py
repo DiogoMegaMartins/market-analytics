@@ -129,6 +129,9 @@ class SECCompanyFactsImportService:
                 or existing_raw_record.cik != padded_cik
                 or existing_raw_record.provider != "SEC"
             ):
+                # Fail closed without leaving a caller-owned AsyncSession in an
+                # open transaction after the rejected cross-company reuse.
+                await session.rollback()
                 raise ValueError(
                     "SEC raw Company Facts payload is already associated with a different "
                     "company, CIK or provider"
