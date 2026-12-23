@@ -120,3 +120,13 @@ The controlled issuer exercise remains blocked on explicit issuer/accession sele
 - PR-level CI run #51402794630 and Security run #51402794655 passed on exact head `c956ef3bd28590f43f630e5707cd0c49de197d83`.
 - Regression coverage uses synthetic PostgreSQL data with the same numeric identifier under an unrelated entity scheme. No live SEC imports, production access, schema changes or migrations were involved.
 - This strengthens issuer identity validation but does not complete controlled filing-backed reconciliation for approved issuers/accessions, nor implement/approve the consolidated and dimensional-scope policy. Issue #104 remains open.
+
+
+## PR #139 post-merge validation (2026-12-23)
+
+- PR #139 adds synthetic PostgreSQL regression coverage for expired verified CIK identifiers and overlapping verified CIK validity intervals. The fixture respects the global `uq_asset_identifiers_type_value_from` uniqueness constraint while retaining overlapping validity at the filing date.
+- PR #139 was squash-merged into `main` at `9208804a4e296e5e27e06aa686654d72a9e9b64a`.
+- Post-merge CI run #51420941684 completed successfully on that exact merge commit: backend quality, frontend build, browser E2E, authenticated browser E2E, backend/PostgreSQL, authenticated acceptance and verify-container-images passed. Neon integration migrations and container-image publication were skipped.
+- PR-level CI run #51418951332 and Security run #51418951374 passed on exact head `7806991e9bd109fbc6bb5845897869b09ccc6800`.
+- These are synthetic identity-validity tests; they do not establish approved issuer/accession selection or live filing-backed evidence for the six financial metrics. No live SEC imports or production access were involved.
+- Issue #104 remains open pending controlled non-production filing-backed reconciliation and a reviewed/versioned dimensional/consolidated-scope policy.
