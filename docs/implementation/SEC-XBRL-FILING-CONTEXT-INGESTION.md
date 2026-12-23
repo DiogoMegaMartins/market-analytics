@@ -89,3 +89,14 @@ The controlled issuer exercise remains blocked on explicit issuer/accession sele
 - This change adds test coverage only; it does not change runtime matching behavior, define a consolidated-scope policy, approve issuers or dimensions, or provide controlled filing-backed evidence.
 - The controlled non-production issuer exercise remains gated on explicit issuer/company UUID/exact accession selection, filing-backed reconciliation evidence for all six metrics, and a reviewed/versioned dimensional/consolidated-scope policy. The matcher remains fail-closed for every dimensioned candidate.
 - No live SEC imports, production/Neon production access, production migrations, workers, schedulers or external notifications were used. Issue #104 remains open; beta readiness is not declared.
+
+
+## PR #133 — persisted nil-fact reconciliation coverage (2026-12-23)
+
+- PR #133 adds a synthetic PostgreSQL case with a persisted XBRL filing occurrence marked `is_nil=True` and `value=NULL`, alongside a numeric Company Facts observation for the same concept/context/unit/period.
+- The test confirms the nil occurrence remains present in accession-scoped source references but cannot match the numeric observation: `NO_MATCH / NO_EXACT_FILING_FACT`.
+- CI run #51363883828 passed all required jobs on exact PR head `e79039de7720d48e8a51a20f1c11c3724167bb98`: backend quality, frontend build, browser E2E, authenticated browser E2E, backend/PostgreSQL (including migration downgrade/upgrade and integration tests), authenticated acceptance/load probe and container-image verification. Conditional Neon integration migrations and container-image publication were skipped.
+- Security run #51363883694 passed repository vulnerability/secret/configuration scan, Python dependency audit and frontend dependency audit on the same head.
+- PR #133 was squash-merged into `main` at `7b125ec554ab76a9bf82837d3dddebdb283a74c6`.
+- This is test-only coverage. It does not change runtime matching or schema and does not provide controlled filing-backed evidence for approved issuers. Post-merge CI for the merge commit remains pending confirmation.
+- Issue #104 remains open. Controlled non-production filing-backed reconciliation for all six metrics and an approved/versioned dimensional/consolidated-scope policy remain required. No live SEC imports or production access were used.
