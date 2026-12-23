@@ -225,6 +225,20 @@ async def test_transactional_service_persists_parser_output_idempotently() -> No
                 ),
             ])
             await session.flush()
+            wrong_scheme_xml = xml.replace(
+                b'scheme="https://www.sec.gov/CIK"',
+                b'scheme="https://example.test/CIK"',
+            )
+            wrong_scheme_resolution = replace(
+                resolution,
+                content=wrong_scheme_xml,
+                sha256=hashlib.sha256(wrong_scheme_xml).hexdigest(),
+            )
+            with pytest.raises(ValueError, match="unsupported SEC CIK entity scheme"):
+                await service.persist(
+                    session, company_id=company_id, resolution=wrong_scheme_resolution,
+                    filed_at=date(2024, 8, 1),
+                )
             with pytest.raises(ValueError, match="verified.*CIK"):
                 await service.persist(
                     session, company_id=wrong_company_id, resolution=resolution,
