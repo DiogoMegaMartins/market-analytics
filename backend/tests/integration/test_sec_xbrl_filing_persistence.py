@@ -179,21 +179,60 @@ async def test_transactional_service_persists_parser_output_idempotently() -> No
                 "VALUES (:id, 'Synthetic transactional issuer', 'ACTIVE', now(), now())"
             ), {"id": company_id})
             wrong_company_id = uuid4()
+            overlap_company_id = uuid4()
             await session.execute(text(
                 "INSERT INTO companies (id, legal_name, status, created_at, updated_at) "
                 "VALUES (:id, 'Wrong synthetic issuer', 'ACTIVE', now(), now())"
             ), {"id": wrong_company_id})
-            session.add(AssetIdentifier(
-                company_id=company_id,
-                identifier_type=IdentifierType.CIK.value,
-                value=cik,
-                verification_status=VerificationStatus.VERIFIED.value,
-                source_name="synthetic test fixture",
-            ))
+            await session.execute(text(
+                "INSERT INTO companies (id, legal_name, status, created_at, updated_at) "
+                "VALUES (:id, 'Overlapping CIK synthetic issuer', 'ACTIVE', now(), now())"
+            ), {"id": overlap_company_id})
+            session.add_all([
+                AssetIdentifier(
+                    company_id=company_id,
+                    identifier_type=IdentifierType.CIK.value,
+                    value=cik,
+                    verification_status=VerificationStatus.VERIFIED.value,
+                    source_name="synthetic test fixture",
+                ),
+                AssetIdentifier(
+                    company_id=wrong_company_id,
+                    identifier_type=IdentifierType.CIK.value,
+                    value=cik,
+                    verification_status=VerificationStatus.VERIFIED.value,
+                    valid_from=date(2020, 1, 1),
+                    valid_to=date(2024, 7, 31),
+                    source_name="expired synthetic test fixture",
+                ),
+                AssetIdentifier(
+                    company_id=overlap_company_id,
+                    identifier_type=IdentifierType.CIK.value,
+                    value=cik,
+                    verification_status=VerificationStatus.VERIFIED.value,
+                    valid_from=date(2020, 1, 1),
+                    valid_to=date(2025, 1, 1),
+                    source_name="overlap synthetic test fixture A",
+                ),
+                AssetIdentifier(
+                    company_id=overlap_company_id,
+                    identifier_type=IdentifierType.CIK.value,
+                    value=cik,
+                    verification_status=VerificationStatus.VERIFIED.value,
+                    valid_from=date(2024, 1, 1),
+                    valid_to=None,
+                    source_name="overlap synthetic test fixture B",
+                ),
+            ])
             await session.flush()
             with pytest.raises(ValueError, match="verified.*CIK"):
                 await service.persist(
                     session, company_id=wrong_company_id, resolution=resolution,
+                    filed_at=date(2024, 8, 1),
+                )
+            with pytest.raises(ValueError, match="verified.*CIK"):
+                await service.persist(
+                    session, company_id=overlap_company_id, resolution=resolution,
                     filed_at=date(2024, 8, 1),
                 )
             first = await service.persist(
