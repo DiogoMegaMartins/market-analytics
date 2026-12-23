@@ -177,6 +177,37 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
                 )
                 assert metric_id in {"FIN.OCF", "FIN.CAPEX"}
 
+            # A persisted nil occurrence with the right concept, context and unit
+            # must not be treated as a numeric match for Company Facts.
+            nil_source_id, nil_filing_fact_id = uuid4(), uuid4()
+            session.add(FinancialFact(
+                id=nil_source_id, company_id=company_id, raw_record_id=raw_id,
+                cik=cik, external_fact_key=uuid4().hex.ljust(64, "0"),
+                metric_id="FIN.NET_INCOME", taxonomy="us-gaap", tag="NetIncomeLoss",
+                value=Decimal(15), unit="USD", currency="USD",
+                period_kind="DURATION", start_date=date(2023, 7, 1),
+                end_date=date(2024, 6, 30), fiscal_year=2024, fiscal_period="FY",
+                form="10-K", accession_number=accession, filed_at=date(2024, 8, 1),
+                retrieved_at=now, mapping_version="test-v1",
+            ))
+            await session.flush()
+            session.add(XBRLFilingFact(
+                id=nil_filing_fact_id, filing_document_id=document_id,
+                fact_ordinal=6,
+                concept_qname="{http://fasb.org/us-gaap/2024}NetIncomeLoss",
+                context_id=context_id, unit_id=unit_id,
+                value=None, decimals="-3", is_nil=True,
+            ))
+            await session.flush()
+            nil_match = await service.reconcile(session, financial_fact_id=nil_source_id)
+            assert nil_match.match.status == FilingFactMatchStatus.NO_MATCH
+            assert nil_match.match.candidate_count == 0
+            assert nil_match.match.reason == "NO_EXACT_FILING_FACT"
+            assert any(
+                reference.filing_fact_id == nil_filing_fact_id
+                for reference in nil_match.source_candidates
+            )
+
             # Persisted candidates with the right concept/value but wrong unit
             # or reporting period must not reconcile.
             eur_unit_id, prior_context_id = uuid4(), uuid4()
@@ -270,7 +301,7 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
             assert ambiguous.match.status == FilingFactMatchStatus.AMBIGUOUS
             assert ambiguous.match.reason == "DIMENSIONAL_SCOPE_UNRESOLVED"
             assert ambiguous.match.candidate_count == 1
-            assert len(ambiguous.source_candidates) == 6
+            assert len(ambiguous.source_candidates) == 7
 
             for source_id, _, _, metric_id, _, _ in additional_facts:
                 cash_flow_ambiguous = await service.reconcile(
