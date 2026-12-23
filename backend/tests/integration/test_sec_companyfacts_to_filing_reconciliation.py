@@ -92,8 +92,8 @@ async def test_synthetic_companyfacts_import_reconciles_to_persisted_filing_fact
         cik=cik,
         accession_number=accession,
         filename="synthetic-instance.xml",
-        url=f"https://example.test/Archives/edgar/data/{int(cik)}/{accession.replace('-', '')}/synthetic-instance.xml",
-        index_url=f"https://example.test/Archives/edgar/data/{int(cik)}/{accession.replace('-', '')}/index.json",
+        url=f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{accession.replace('-', '')}/synthetic-instance.xml",
+        index_url=f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{accession.replace('-', '')}/index.json",
         content=xml,
         sha256=hashlib.sha256(xml).hexdigest(),
     )
