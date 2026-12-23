@@ -119,11 +119,39 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
             ))
             await session.flush()
 
+            # A matching numeric identifier under an unrelated scheme is not an
+            # SEC CIK identity and must not enter the eligible candidate set.
+            wrong_scheme_context_id, wrong_scheme_fact_id = uuid4(), uuid4()
+            session.add(XBRLFilingContext(
+                id=wrong_scheme_context_id, filing_document_id=document_id,
+                context_ref="FY2024-WRONG-SCHEME",
+                entity_scheme="https://example.test/issuer-id",
+                entity_identifier=cik, period_kind="DURATION",
+                start_date=date(2023, 7, 1), end_date=date(2024, 6, 30),
+            ))
+            await session.flush()
+            session.add(XBRLFilingFact(
+                id=wrong_scheme_fact_id, filing_document_id=document_id,
+                fact_ordinal=7,
+                concept_qname=(
+                    "{http://fasb.org/us-gaap/2024}"
+                    "RevenueFromContractWithCustomerExcludingAssessedTax"
+                ),
+                context_id=wrong_scheme_context_id, unit_id=unit_id,
+                value="100", decimals="-3", is_nil=False,
+            ))
+            await session.flush()
+
             matched = await service.reconcile(session, financial_fact_id=financial_id)
             assert matched.match.status == FilingFactMatchStatus.MATCH
             assert matched.match.candidate_count == 1
             assert matched.match.matched_candidate is not None
-            assert len(matched.source_candidates) == 2
+            assert len(matched.source_candidates) == 3
+            assert any(
+                reference.filing_fact_id == wrong_scheme_fact_id
+                and reference.context_id == wrong_scheme_context_id
+                for reference in matched.source_candidates
+            )
             assert matched.source_candidates[0].filing_fact_id == filing_fact_id
             assert any(
                 reference.filing_fact_id == filing_fact_id
@@ -301,7 +329,7 @@ async def test_reconciles_persisted_facts_and_preserves_dimensional_ambiguity() 
             assert ambiguous.match.status == FilingFactMatchStatus.AMBIGUOUS
             assert ambiguous.match.reason == "DIMENSIONAL_SCOPE_UNRESOLVED"
             assert ambiguous.match.candidate_count == 1
-            assert len(ambiguous.source_candidates) == 7
+            assert len(ambiguous.source_candidates) == 8
 
             for source_id, _, _, metric_id, _, _ in additional_facts:
                 cash_flow_ambiguous = await service.reconcile(
