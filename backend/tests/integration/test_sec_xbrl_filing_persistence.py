@@ -239,6 +239,26 @@ async def test_transactional_service_persists_parser_output_idempotently() -> No
                     session, company_id=company_id, resolution=wrong_scheme_resolution,
                     filed_at=date(2024, 8, 1),
                 )
+            with pytest.raises(ValueError, match="source URLs"):
+                await service.persist(
+                    session,
+                    company_id=company_id,
+                    resolution=replace(
+                        resolution,
+                        url="https://example.test/Archives/edgar/data/789019/000078901924000020/msft-2024.xml",
+                    ),
+                    filed_at=date(2024, 8, 1),
+                )
+            with pytest.raises(ValueError, match="source URLs"):
+                await service.persist(
+                    session,
+                    company_id=company_id,
+                    resolution=replace(
+                        resolution,
+                        index_url="https://example.test/Archives/edgar/data/789019/000078901924000020/index.json",
+                    ),
+                    filed_at=date(2024, 8, 1),
+                )
             with pytest.raises(ValueError, match="verified.*CIK"):
                 await service.persist(
                     session, company_id=wrong_company_id, resolution=resolution,
@@ -315,12 +335,16 @@ async def test_filing_date_is_inclusive_for_cik_validity_boundaries() -> None:
     digest = hashlib.sha256(xml).hexdigest()
 
     def resolution(accession_number: str) -> XBRLInstanceResolution:
+        archive_url = (
+            "https://www.sec.gov/Archives/edgar/data/"
+            f"{int(cik)}/{accession_number.replace('-', '')}"
+        )
         return XBRLInstanceResolution(
             cik=cik,
             accession_number=accession_number,
             filename="boundary-instance.xml",
-            url=f"https://www.sec.gov/Archives/edgar/data/{cik}/{accession_number}/boundary-instance.xml",
-            index_url=f"https://www.sec.gov/Archives/edgar/data/{cik}/{accession_number}/index.json",
+            url=f"{archive_url}/boundary-instance.xml",
+            index_url=f"{archive_url}/index.json",
             content=xml,
             sha256=digest,
         )
