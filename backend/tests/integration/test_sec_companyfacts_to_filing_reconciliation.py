@@ -112,6 +112,16 @@ async def test_synthetic_companyfacts_import_reconciles_to_persisted_filing_fact
             assert imported["normalized_facts"] == 6
             assert imported["skipped_observations"] == 0
 
+            duplicate_company_id = uuid4()
+            await session.execute(text(
+                "INSERT INTO companies (id, legal_name, status, created_at, updated_at) "
+                "VALUES (:id, 'Second synthetic company for raw ownership check', 'ACTIVE', now(), now())"
+            ), {"id": duplicate_company_id})
+            with pytest.raises(ValueError, match="already associated with a different company"):
+                await SECCompanyFactsImportService(
+                    SyntheticCompanyFactsClient()
+                ).import_company(session, company_id=duplicate_company_id, cik=cik)
+
             session.add(AssetIdentifier(
                 company_id=company_id,
                 identifier_type=IdentifierType.CIK.value,
