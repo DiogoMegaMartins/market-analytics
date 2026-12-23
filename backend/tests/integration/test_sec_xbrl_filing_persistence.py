@@ -219,7 +219,7 @@ async def test_transactional_service_persists_parser_output_idempotently() -> No
                     identifier_type=IdentifierType.CIK.value,
                     value=cik,
                     verification_status=VerificationStatus.VERIFIED.value,
-                    valid_from=date(2024, 1, 1),
+                    valid_from=date(2021, 1, 1),
                     valid_to=None,
                     source_name="overlap synthetic test fixture B",
                 ),
