@@ -7,8 +7,10 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.identity import AssetIdentifier, IdentifierType, VerificationStatus
 from app.services.financial_data.sec_company_facts import SECCompanyFactsImportService
 
 # SEC CIKs are stable issuer identifiers; company UUIDs must come from the existing database.
@@ -76,6 +78,23 @@ class SECHistoricalImportOrchestrator:
 
         results: list[SECHistoricalImportResult] = []
         for target in targets:
+            verified_cik_id = await session.scalar(select(AssetIdentifier.id).where(
+                AssetIdentifier.company_id == target.company_id,
+                AssetIdentifier.identifier_type == IdentifierType.CIK.value,
+                AssetIdentifier.value == target.cik,
+                AssetIdentifier.verification_status == VerificationStatus.VERIFIED.value,
+            ))
+            if verified_cik_id is None:
+                # A ticker-to-CIK allowlist does not prove that the supplied
+                # database company UUID belongs to that issuer.
+                await session.rollback()
+                results.append(SECHistoricalImportResult(
+                    ticker=target.ticker,
+                    cik=target.cik,
+                    status="FAILED",
+                    error_type="CompanyCIKIdentityMismatch",
+                ))
+                continue
             try:
                 details = await self.importer.import_company(
                     session, company_id=target.company_id, cik=target.cik,
