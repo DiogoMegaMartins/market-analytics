@@ -9,6 +9,7 @@ from __future__ import annotations  # noqa: I001
 from dataclasses import dataclass
 from datetime import date
 from io import BytesIO
+import re
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import quoteattr
 
@@ -109,6 +110,19 @@ def _parse_date(value: str, label: str) -> date:
         return date.fromisoformat(value)
     except ValueError as exc:
         raise SECXBRLParseError(f"Invalid {label}: {value!r}") from exc
+
+
+def _validate_fact_accuracy(value: str | None, label: str, *, non_negative: bool) -> str | None:
+    if value is None:
+        return None
+    lexical = value.strip()
+    if lexical == "INF":
+        return lexical
+    if not re.fullmatch(r"[+-]?[0-9]+", lexical):
+        raise SECXBRLParseError(f"Fact has an invalid {label} value")
+    if non_negative and int(lexical) < 0:
+        raise SECXBRLParseError(f"Fact has an invalid {label} value")
+    return lexical
 
 
 def _expanded_qname(value: str, namespaces: dict[str, str], label: str) -> str:
@@ -343,8 +357,12 @@ def parse_xbrl_instance(xml_bytes: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES)
         nil = node.attrib.get("{http://www.w3.org/2001/XMLSchema-instance}nil", "false")
         if nil not in {"true", "false", "1", "0"}:
             raise SECXBRLParseError("Fact has an invalid xsi:nil value")
-        decimals = node.attrib.get("decimals")
-        precision = node.attrib.get("precision")
+        decimals = _validate_fact_accuracy(
+            node.attrib.get("decimals"), "decimals", non_negative=False
+        )
+        precision = _validate_fact_accuracy(
+            node.attrib.get("precision"), "precision", non_negative=True
+        )
         if decimals is not None and precision is not None:
             raise SECXBRLParseError("Fact cannot specify both decimals and precision")
         value = "".join(node.itertext()).strip() or None
