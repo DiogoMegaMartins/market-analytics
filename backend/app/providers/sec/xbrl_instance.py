@@ -360,6 +360,8 @@ def parse_xbrl_instance(xml_bytes: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES)
         if not context_id or node.tag in structural:
             continue
         nil = node.attrib.get("{http://www.w3.org/2001/XMLSchema-instance}nil", "false")
+        if nil not in {"true", "false", "1", "0"}:
+            raise SECXBRLParseError("Fact has an invalid xsi:nil value")
         if list(node):
             if nil in {"true", "1"}:
                 raise SECXBRLParseError("Nil fact must not contain content")
@@ -369,8 +371,6 @@ def parse_xbrl_instance(xml_bytes: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES)
         unit_id = node.attrib.get("unitRef")
         if unit_id is not None and unit_id not in units:
             raise SECXBRLParseError(f"Fact references unknown unit: {unit_id}")
-        if nil not in {"true", "false", "1", "0"}:
-            raise SECXBRLParseError("Fact has an invalid xsi:nil value")
         if nil in {"true", "1"} and node.text is not None:
             raise SECXBRLParseError("Nil fact must not contain content")
         decimals = _validate_fact_accuracy(
