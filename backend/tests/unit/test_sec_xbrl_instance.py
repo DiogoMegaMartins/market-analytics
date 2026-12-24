@@ -143,7 +143,7 @@ def test_rejects_ambiguous_context_period_shapes():
         ).encode()
         assert_raises(
             xbrl_instance.SECXBRLParseError,
-            "invalid or ambiguous period",
+            "unsupported XBRL instance content",
             lambda xml=xml: xbrl_instance.parse_xbrl_instance(xml),
         )
 
