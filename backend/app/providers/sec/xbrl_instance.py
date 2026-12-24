@@ -113,16 +113,18 @@ def _expanded_qname(value: str, namespaces: dict[str, str], label: str) -> str:
     lexical = value.strip()
     if not lexical:
         raise SECXBRLParseError(f"Missing {label}")
-    if lexical.startswith("{") and "}" in lexical:
-        return lexical
+    # QName-valued XML content uses the XML Schema QName lexical form
+    # (NCName or prefix:NCName), never ElementTree's Clark notation.
+    if lexical.startswith("{") or lexical.count(":") > 1:
+        raise SECXBRLParseError(f"Invalid QName lexical value for {label}: {lexical!r}")
     if ":" in lexical:
         prefix, local = lexical.split(":", 1)
         namespace = namespaces.get(prefix)
-        if not namespace or not local:
+        if not namespace or not local or any(char.isspace() for char in lexical):
             raise SECXBRLParseError(f"Unbound or invalid QName for {label}: {lexical!r}")
         return f"{{{namespace}}}{local}"
-    if not lexical:
-        raise SECXBRLParseError(f"Missing {label}")
+    if any(char.isspace() for char in lexical):
+        raise SECXBRLParseError(f"Invalid QName lexical value for {label}: {lexical!r}")
     default_namespace = namespaces.get("")
     return f"{{{default_namespace}}}{lexical}" if default_namespace else lexical
 
