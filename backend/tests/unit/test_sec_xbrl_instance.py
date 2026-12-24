@@ -525,3 +525,36 @@ def test_rejects_invalid_nil_lexical_value_on_tuple_with_children():
         "invalid xsi:nil",
         lambda: xbrl_instance.parse_xbrl_instance(xml),
     )
+
+
+
+def test_rejects_non_xsd_date_lexical_forms():
+    invalid_dates = [
+        b"20240101",
+        b"2024-W01-1",
+        b"2024-1-01",
+        b"2024-01-1",
+        b"2024-01-01Z",
+    ]
+    for invalid in invalid_dates:
+        instant_xml = XML.replace(
+            b"<instant>2024-06-30</instant>",
+            b"<instant>" + invalid + b"</instant>",
+            1,
+        )
+        assert_raises(
+            xbrl_instance.SECXBRLParseError,
+            "Invalid instant",
+            lambda xml=instant_xml: xbrl_instance.parse_xbrl_instance(xml),
+        )
+
+        start_xml = XML.replace(
+            b"<startDate>2023-07-01</startDate>",
+            b"<startDate>" + invalid + b"</startDate>",
+            1,
+        )
+        assert_raises(
+            xbrl_instance.SECXBRLParseError,
+            "Invalid startDate",
+            lambda xml=start_xml: xbrl_instance.parse_xbrl_instance(xml),
+        )
