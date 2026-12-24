@@ -343,14 +343,18 @@ def parse_xbrl_instance(xml_bytes: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES)
         nil = node.attrib.get("{http://www.w3.org/2001/XMLSchema-instance}nil", "false")
         if nil not in {"true", "false", "1", "0"}:
             raise SECXBRLParseError("Fact has an invalid xsi:nil value")
+        decimals = node.attrib.get("decimals")
+        precision = node.attrib.get("precision")
+        if decimals is not None and precision is not None:
+            raise SECXBRLParseError("Fact cannot specify both decimals and precision")
         value = "".join(node.itertext()).strip() or None
         facts.append(XBRLFact(
             concept=node.tag,
             context_id=context_id,
             unit_id=unit_id,
             value=value,
-            decimals=node.attrib.get("decimals"),
-            precision=node.attrib.get("precision"),
+            decimals=decimals,
+            precision=precision,
             is_nil=nil in {"true", "1"},
         ))
     return XBRLInstance(tuple(contexts.values()), tuple(units.values()), tuple(facts))
