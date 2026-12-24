@@ -206,7 +206,7 @@ def test_rejects_foreign_namespace_context_structure():
     </xbrli:xbrl>"""
     assert_raises(
         xbrl_instance.SECXBRLParseError,
-        "no entity identifier",
+        "unsupported XBRL instance content",
         lambda: xbrl_instance.parse_xbrl_instance(xml),
     )
 
@@ -222,7 +222,7 @@ def test_rejects_foreign_namespace_period_elements():
     </xbrli:xbrl>"""
     assert_raises(
         xbrl_instance.SECXBRLParseError,
-        "invalid or ambiguous period",
+        "unsupported XBRL instance content",
         lambda: xbrl_instance.parse_xbrl_instance(xml),
     )
 
@@ -240,5 +240,24 @@ def test_ignores_foreign_namespace_unit_and_rejects_fact_reference():
     assert_raises(
         xbrl_instance.SECXBRLParseError,
         "unknown unit",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
+
+
+def test_rejects_foreign_namespace_segment_even_when_xbrli_segment_is_absent():
+    xml = b"""<xbrli:xbrl
+      xmlns:xbrli="http://www.xbrl.org/2003/instance"
+      xmlns:custom="https://example.test/taxonomy">
+      <xbrli:context id="spoofed">
+        <xbrli:entity>
+          <xbrli:identifier scheme="https://www.sec.gov/CIK">0000000001</xbrli:identifier>
+          <custom:segment><custom:explicitMember dimension="custom:Axis">custom:Member</custom:explicitMember></custom:segment>
+        </xbrli:entity>
+        <xbrli:period><xbrli:instant>2024-12-31</xbrli:instant></xbrli:period>
+      </xbrli:context>
+    </xbrli:xbrl>"""
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "unsupported XBRL instance content",
         lambda: xbrl_instance.parse_xbrl_instance(xml),
     )
