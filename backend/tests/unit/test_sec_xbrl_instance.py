@@ -67,6 +67,38 @@ def test_parses_duration_instant_dimensions_and_units():
 
 
 
+
+def test_rejects_invalid_fact_accuracy_lexical_values():
+    invalid_attributes = [
+        (b'decimals="-6"', b'decimals="inf"'),
+        (b'decimals="-6"', b'decimals="1_0"'),
+        (b'decimals="-6"', b'decimals="1 0"'),
+        (b'decimals="-6"', b'precision="-1"'),
+        (b'decimals="-6"', b'precision="1_0"'),
+    ]
+    for valid, invalid in invalid_attributes:
+        xml = XML.replace(valid, invalid, 1)
+        assert_raises(
+            xbrl_instance.SECXBRLParseError,
+            "invalid",
+            lambda xml=xml: xbrl_instance.parse_xbrl_instance(xml),
+        )
+
+
+def test_accepts_non_negative_zero_precision_and_exact_accuracy_values():
+    precision_xml = XML.replace(
+        b'decimals="-6"',
+        b'precision="0"',
+        1,
+    )
+    parsed_precision = xbrl_instance.parse_xbrl_instance(precision_xml)
+    assert parsed_precision.facts[0].precision == "0"
+    assert parsed_precision.facts[0].decimals is None
+
+    exact_xml = XML.replace(b'decimals="-6"', b'decimals="INF"', 1)
+    parsed_exact = xbrl_instance.parse_xbrl_instance(exact_xml)
+    assert parsed_exact.facts[0].decimals == "INF"
+
 def test_rejects_fact_with_both_decimals_and_precision():
     xml = XML.replace(
         b'decimals="-6"',
