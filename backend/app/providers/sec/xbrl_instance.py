@@ -76,8 +76,14 @@ def _local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
-def _child(parent: ET.Element, name: str) -> ET.Element | None:
-    return next((node for node in parent if _local_name(node.tag) == name), None)
+def _xbrli_xbrli_child(parent: ET.Element | None, name: str) -> ET.Element | None:
+    if parent is None:
+        return None
+    expected_tag = f"{{{XBRLI_NAMESPACE}}}{name}"
+    matches = [node for node in parent if node.tag == expected_tag]
+    if len(matches) > 1:
+        raise SECXBRLParseError(f"Duplicate XBRL instance element: {name}")
+    return matches[0] if matches else None
 
 
 def _required_text(node: ET.Element | None, label: str) -> str:
@@ -117,30 +123,29 @@ def _parse_context(node: ET.Element, namespaces: dict[str, str]) -> XBRLContext:
     context_id = node.attrib.get("id", "").strip()
     if not context_id:
         raise SECXBRLParseError("Context has no id")
-    entity = _child(node, "entity")
-    identifier = _child(entity, "identifier") if entity is not None else None
+    entity = _xbrli_child(node, "entity")
+    identifier = _xbrli_child(entity, "identifier") if entity is not None else None
     if identifier is None:
         raise SECXBRLParseError(f"Context {context_id!r} has no entity identifier")
     scheme = identifier.attrib.get("scheme", "").strip()
     entity_id = _required_text(identifier, f"entity identifier for context {context_id}")
-    period_node = _child(node, "period")
+    period_node = _xbrli_child(node, "period")
     if period_node is None:
         raise SECXBRLParseError(f"Context {context_id!r} has no period")
-    period_children = [
-        _local_name(child.tag)
-        for child in period_node
-        if _local_name(child.tag) in {"instant", "startDate", "endDate"}
-    ]
-    if period_children == ["instant"]:
-        instant_node = _child(period_node, "instant")
+    period_children = [child.tag for child in period_node]
+    instant_tag = f"{{{XBRLI_NAMESPACE}}}instant"
+    start_tag = f"{{{XBRLI_NAMESPACE}}}startDate"
+    end_tag = f"{{{XBRLI_NAMESPACE}}}endDate"
+    if period_children == [instant_tag]:
+        instant_node = _xbrli_child(period_node, "instant")
         period = XBRLPeriod(
             None,
             None,
             _parse_date(_required_text(instant_node, "instant"), "instant"),
         )
-    elif sorted(period_children) == ["endDate", "startDate"]:
-        start_node = _child(period_node, "startDate")
-        end_node = _child(period_node, "endDate")
+    elif sorted(period_children) == sorted([start_tag, end_tag]):
+        start_node = _xbrli_child(period_node, "startDate")
+        end_node = _xbrli_child(period_node, "endDate")
         start = _parse_date(_required_text(start_node, "startDate"), "startDate")
         end = _parse_date(_required_text(end_node, "endDate"), "endDate")
         if start > end:
@@ -153,9 +158,9 @@ def _parse_context(node: ET.Element, namespaces: dict[str, str]) -> XBRLContext:
 
     dimensions: list[XBRLDimension] = []
     for location in ("segment", "scenario"):
-        container = _child(entity, location) if location == "segment" and entity is not None else None
+        container = _xbrli_child(entity, location) if location == "segment" and entity is not None else None
         if location == "scenario":
-            container = _child(node, "scenario")
+            container = _xbrli_child(node, "scenario")
         if container is None:
             continue
         if container.text and container.text.strip():
@@ -190,24 +195,28 @@ def _parse_context(node: ET.Element, namespaces: dict[str, str]) -> XBRLContext:
 def _measures(node: ET.Element | None, namespaces: dict[str, str]) -> tuple[str, ...]:
     if node is None:
         return ()
-    return tuple(
-        _expanded_qname("".join(item.itertext()), namespaces, "unit measure")
-        for item in node if _local_name(item.tag) == "measure"
-    )
+    measures = []
+    for item in node:
+        if item.tag != f"{{{XBRLI_NAMESPACE}}}measure":
+            raise SECXBRLParseError("Unit contains unsupported content")
+        measures.append(
+            _expanded_qname("".join(item.itertext()), namespaces, "unit measure")
+        )
+    return tuple(measures)
 
 
 def _parse_unit(node: ET.Element, namespaces: dict[str, str]) -> XBRLUnit:
     unit_id = node.attrib.get("id", "").strip()
     if not unit_id:
         raise SECXBRLParseError("Unit has no id")
-    divide = _child(node, "divide")
+    divide = _xbrli_child(node, "divide")
     if divide is None:
         measures = _measures(node, namespaces)
         if not measures:
             raise SECXBRLParseError(f"Unit {unit_id!r} has no measure")
         return XBRLUnit(unit_id, measures)
-    numerator_node = _child(divide, "unitNumerator")
-    denominator_node = _child(divide, "unitDenominator")
+    numerator_node = _xbrli_child(divide, "unitNumerator")
+    denominator_node = _xbrli_child(divide, "unitDenominator")
     numerator = _measures(numerator_node, namespaces)
     denominator = _measures(denominator_node, namespaces)
     if not numerator or not denominator:
@@ -242,13 +251,12 @@ def parse_xbrl_instance(xml_bytes: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES)
     contexts: dict[str, XBRLContext] = {}
     units: dict[str, XBRLUnit] = {}
     for node in root.iter():
-        kind = _local_name(node.tag)
-        if kind == "context":
+        if node.tag == f"{{{XBRLI_NAMESPACE}}}context":
             context = _parse_context(node, namespaces)
             if context.context_id in contexts:
                 raise SECXBRLParseError(f"Duplicate context id: {context.context_id}")
             contexts[context.context_id] = context
-        elif kind == "unit":
+        elif node.tag == f"{{{XBRLI_NAMESPACE}}}unit":
             unit = _parse_unit(node, namespaces)
             if unit.unit_id in units:
                 raise SECXBRLParseError(f"Duplicate unit id: {unit.unit_id}")
@@ -256,14 +264,19 @@ def parse_xbrl_instance(xml_bytes: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES)
 
     facts: list[XBRLFact] = []
     structural = {
-        "xbrl", "context", "entity", "identifier", "period", "instant",
-        "startDate", "endDate", "segment", "scenario", "explicitMember",
-        "typedMember", "unit", "measure", "divide", "unitNumerator",
-        "unitDenominator",
+        f"{{{XBRLI_NAMESPACE}}}{name}"
+        for name in (
+            "xbrl", "context", "entity", "identifier", "period", "instant",
+            "startDate", "endDate", "segment", "scenario", "unit", "measure",
+            "divide", "unitNumerator", "unitDenominator",
+        )
+    } | {
+        f"{{{XBRLDI_NAMESPACE}}}{name}"
+        for name in ("explicitMember", "typedMember")
     }
     for node in root.iter():
         context_id = node.attrib.get("contextRef")
-        if not context_id or _local_name(node.tag) in structural or list(node):
+        if not context_id or node.tag in structural or list(node):
             continue
         if context_id not in contexts:
             raise SECXBRLParseError(f"Fact references unknown context: {context_id}")
