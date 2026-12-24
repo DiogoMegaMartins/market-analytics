@@ -261,3 +261,36 @@ def test_rejects_foreign_namespace_segment_even_when_xbrli_segment_is_absent():
         "unsupported XBRL instance content",
         lambda: xbrl_instance.parse_xbrl_instance(xml),
     )
+
+
+
+def test_rejects_nested_xbrli_context_inside_tuple_fact():
+    xml = b"""<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance"
+      xmlns:us-gaap="https://example.test/us-gaap">
+      <us-gaap:Tuple contextRef="spoofed">
+        <xbrli:context id="spoofed">
+          <xbrli:entity><xbrli:identifier scheme="https://www.sec.gov/CIK">0000000001</xbrli:identifier></xbrli:entity>
+          <xbrli:period><xbrli:instant>2024-12-31</xbrli:instant></xbrli:period>
+        </xbrli:context>
+        <us-gaap:Revenue contextRef="spoofed" unitRef="USD">12</us-gaap:Revenue>
+      </us-gaap:Tuple>
+    </xbrli:xbrl>"""
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "direct child of the instance root",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
+
+
+def test_rejects_nested_xbrli_unit_inside_extension_element():
+    xml = b"""<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance"
+      xmlns:custom="https://example.test/taxonomy">
+      <custom:wrapper>
+        <xbrli:unit id="USD"><xbrli:measure>iso4217:USD</xbrli:measure></xbrli:unit>
+      </custom:wrapper>
+    </xbrli:xbrl>"""
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "direct child of the instance root",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
