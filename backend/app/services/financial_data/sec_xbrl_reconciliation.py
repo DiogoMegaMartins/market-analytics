@@ -4,7 +4,7 @@ from __future__ import annotations  # noqa: I001
 
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, DecimalException, InvalidOperation
+from decimal import Decimal, DecimalException
 import re
 from enum import StrEnum
 
