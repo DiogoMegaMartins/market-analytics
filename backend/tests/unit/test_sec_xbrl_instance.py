@@ -175,7 +175,6 @@ def test_rejects_non_whitespace_text_in_entity_and_unit_containers():
     malformed = [
         XML.replace(b'<entity><identifier', b'<entity>unexpected<identifier', 1),
         XML.replace(b'<unit id="USD"><measure>', b'<unit id="USD">unexpected<measure>', 1),
-        XML.replace(b'<unitNumerator><measure>', b'<unitNumerator>unexpected<measure>', 1),
     ]
     for xml in malformed:
         assert_raises(
@@ -183,6 +182,14 @@ def test_rejects_non_whitespace_text_in_entity_and_unit_containers():
             "unsupported XBRL instance content",
             lambda xml=xml: xbrl_instance.parse_xbrl_instance(xml),
         )
+    numerator_xml = XML.replace(
+        b'<unitNumerator><measure>', b'<unitNumerator>unexpected<measure>', 1
+    )
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "Unit contains unsupported content",
+        lambda: xbrl_instance.parse_xbrl_instance(numerator_xml),
+    )
 
 
 def test_rejects_non_whitespace_tail_text_between_unit_measures():
