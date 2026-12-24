@@ -112,9 +112,12 @@ def _required_text(node: ET.Element | None, label: str) -> str:
 
 
 def _parse_date(value: str, label: str) -> date:
-    # XML Schema date uses the calendar form YYYY-MM-DD. Python's
-    # fromisoformat also accepts week dates and compact dates, which are
-    # not valid lexical representations for XBRL period elements.
+    # The persisted period model is date-only. Although XML Schema date
+    # permits timezone suffixes and XBRL-XML also permits datetime period
+    # values, this parser cannot preserve those temporal semantics. Accept
+    # only timezone-free YYYY-MM-DD and fail closed for richer values rather
+    # than silently discarding timezone or time-of-day information. This
+    # also excludes Python's additional ISO forms (week and compact dates).
     if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
         raise SECXBRLParseError(f"Invalid {label}: {value!r}")
     try:
