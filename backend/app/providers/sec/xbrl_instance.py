@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import date
 from io import BytesIO
 from xml.etree import ElementTree as ET
+from xml.sax.saxutils import quoteattr
 
 
 DEFAULT_MAX_BYTES = 50 * 1024 * 1024
@@ -121,14 +122,31 @@ def _expanded_qname(value: str, namespaces: dict[str, str], label: str) -> str:
         raise SECXBRLParseError(f"Invalid QName lexical value for {label}: {lexical!r}")
     if ":" in lexical:
         prefix, local = lexical.split(":", 1)
-        namespace = namespaces.get(prefix)
+        namespace = namespaces.get(prefix) or (
+            "http://www.w3.org/XML/1998/namespace" if prefix == "xml" else None
+        )
         if not namespace or not local or any(char.isspace() for char in lexical):
             raise SECXBRLParseError(f"Unbound or invalid QName for {label}: {lexical!r}")
-        return f"{{{namespace}}}{local}"
-    if any(char.isspace() for char in lexical):
-        raise SECXBRLParseError(f"Invalid QName lexical value for {label}: {lexical!r}")
-    default_namespace = namespaces.get("")
-    return f"{{{default_namespace}}}{lexical}" if default_namespace else lexical
+    else:
+        if any(char.isspace() for char in lexical):
+            raise SECXBRLParseError(f"Invalid QName lexical value for {label}: {lexical!r}")
+        namespace = namespaces.get("")
+
+    # Let the XML parser enforce the full XML QName/NCName character grammar,
+    # including Unicode name characters, rather than approximating it with ASCII.
+    declarations = " ".join(
+        f"xmlns{':' + prefix if prefix else ''}={quoteattr(uri)}"
+        for prefix, uri in {**namespaces, "xml": "http://www.w3.org/XML/1998/namespace"}.items()
+    )
+    try:
+        ET.fromstring(f"<qname-check {declarations}><{lexical}/></qname-check>")
+    except ET.ParseError as exc:
+        raise SECXBRLParseError(
+            f"Invalid QName lexical value for {label}: {lexical!r}"
+        ) from exc
+    return f"{{{namespace}}}{lexical.split(':', 1)[1]}" if ":" in lexical and namespace else (
+        f"{{{namespace}}}{lexical}" if namespace else lexical
+    )
 
 
 def _parse_context(node: ET.Element, namespaces: dict[str, str]) -> XBRLContext:

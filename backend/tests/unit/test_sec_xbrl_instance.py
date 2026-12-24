@@ -308,6 +308,21 @@ def test_rejects_clark_notation_as_dimension_qname_lexical_value():
     )
 
 
+def test_rejects_invalid_ncname_characters_in_qname_values():
+    invalid_values = [
+        (b'dimension="us-gaap:StatementBusinessSegmentsAxis"', b'dimension="us-gaap:1InvalidAxis"'),
+        (b'>us-gaap:CloudMember</xbrldi:explicitMember>', b'>us-gaap:Bad/Member</xbrldi:explicitMember>'),
+        (b'<measure>iso4217:USD</measure>', b'<measure>iso4217:1USD</measure>'),
+    ]
+    for valid, invalid in invalid_values:
+        xml = XML.replace(valid, invalid, 1)
+        assert_raises(
+            xbrl_instance.SECXBRLParseError,
+            "Invalid QName lexical value",
+            lambda xml=xml: xbrl_instance.parse_xbrl_instance(xml),
+        )
+
+
 def test_rejects_multiple_colons_in_qname_lexical_value():
     xml = XML.replace(
         b"iso4217:USD",
