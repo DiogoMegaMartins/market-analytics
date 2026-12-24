@@ -21,3 +21,8 @@ def test_currency_detection_does_not_misclassify_shares() -> None:
     assert _currency_for_unit("USD") == "USD"
     assert _currency_for_unit("shares") is None
     assert _currency_for_unit("USD/shares") is None
+    assert _currency_for_unit("usd") is None
+    assert _currency_for_unit("ÅBC") is None
+    assert _currency_for_unit("ΑΒΓ") is None
+    assert _currency_for_unit("ＡＢＣ") is None
+    assert _currency_for_unit("US1") is None
