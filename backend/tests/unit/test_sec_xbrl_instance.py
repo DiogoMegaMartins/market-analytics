@@ -487,3 +487,28 @@ def test_rejects_multiple_typed_dimension_value_elements():
         "malformed typed dimension content",
         lambda: xbrl_instance.parse_xbrl_instance(xml),
     )
+
+
+
+def test_rejects_text_content_in_nil_fact():
+    xml = XML.replace(
+        b'<us-gaap:SomeNilFact contextRef="Instant2024" unitRef="USD" xsi:nil="true"/>',
+        b'<us-gaap:SomeNilFact contextRef="Instant2024" unitRef="USD" xsi:nil="true">123</us-gaap:SomeNilFact>',
+    )
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "Nil fact must not contain content",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
+
+
+def test_rejects_child_elements_in_nil_fact():
+    xml = XML.replace(
+        b'<us-gaap:SomeNilFact contextRef="Instant2024" unitRef="USD" xsi:nil="true"/>',
+        b'<us-gaap:SomeNilFact contextRef="Instant2024" unitRef="USD" xsi:nil="true"><us-gaap:Part>123</us-gaap:Part></us-gaap:SomeNilFact>',
+    )
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "Nil fact must not contain content",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
