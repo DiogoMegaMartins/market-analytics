@@ -266,13 +266,18 @@ def parse_xbrl_instance(xml_bytes: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES)
 
     contexts: dict[str, XBRLContext] = {}
     units: dict[str, XBRLUnit] = {}
+    root_children = set(root)
     for node in root.iter():
         if node.tag == f"{{{XBRLI_NAMESPACE}}}context":
+            if node not in root_children:
+                raise SECXBRLParseError("XBRL context must be a direct child of the instance root")
             context = _parse_context(node, namespaces)
             if context.context_id in contexts:
                 raise SECXBRLParseError(f"Duplicate context id: {context.context_id}")
             contexts[context.context_id] = context
         elif node.tag == f"{{{XBRLI_NAMESPACE}}}unit":
+            if node not in root_children:
+                raise SECXBRLParseError("XBRL unit must be a direct child of the instance root")
             unit = _parse_unit(node, namespaces)
             if unit.unit_id in units:
                 raise SECXBRLParseError(f"Duplicate unit id: {unit.unit_id}")
