@@ -319,3 +319,63 @@ def test_rejects_multiple_colons_in_qname_lexical_value():
         "Invalid QName lexical value",
         lambda: xbrl_instance.parse_xbrl_instance(xml),
     )
+
+
+def test_rejects_nested_markup_in_identifier_and_period_simple_content():
+    malformed_documents = [
+        XML.replace(
+            b"<identifier scheme=\"https://www.sec.gov/CIK\">0000789019</identifier>",
+            b"<identifier scheme=\"https://www.sec.gov/CIK\">0000<us-gaap:Part>789019</us-gaap:Part></identifier>",
+            1,
+        ),
+        XML.replace(
+            b"<instant>2024-06-30</instant>",
+            b"<instant>2024-<us-gaap:Part>06</us-gaap:Part>-30</instant>",
+            1,
+        ),
+    ]
+    for xml in malformed_documents:
+        assert_raises(
+            xbrl_instance.SECXBRLParseError,
+            "must contain text only",
+            lambda xml=xml: xbrl_instance.parse_xbrl_instance(xml),
+        )
+
+
+def test_rejects_nested_markup_in_explicit_member_qname():
+    xml = XML.replace(
+        b">us-gaap:CloudMember</xbrldi:explicitMember>",
+        b">us-gaap:<us-gaap:Part>CloudMember</us-gaap:Part></xbrldi:explicitMember>",
+        1,
+    )
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "must contain text only",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
+
+
+def test_rejects_nested_markup_in_unit_measure_qname():
+    xml = XML.replace(
+        b"<measure>iso4217:USD</measure>",
+        b"<measure>iso4217:<us-gaap:Part>USD</us-gaap:Part></measure>",
+        1,
+    )
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "must contain text only",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
+
+
+def test_rejects_multiple_typed_dimension_value_elements():
+    xml = XML.replace(
+        b"<us-gaap:Product>Cloud</us-gaap:Product>",
+        b"<us-gaap:Product>Cloud</us-gaap:Product><us-gaap:Region>Global</us-gaap:Region>",
+        1,
+    )
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "malformed typed dimension content",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
