@@ -38,7 +38,7 @@ SEC_TAG_MAP: dict[str, tuple[str, ...]] = {
 
 def _as_date(value: str | None):
     from datetime import date
-    if not value:
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
         return None
     try:
         return date.fromisoformat(value)
