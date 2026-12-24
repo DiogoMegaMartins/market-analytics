@@ -95,7 +95,9 @@ def _validate_xbrli_children(
 
 
 def _required_text(node: ET.Element | None, label: str) -> str:
-    value = "".join(node.itertext()).strip() if node is not None else ""
+    if node is not None and list(node):
+        raise SECXBRLParseError(f"{label} must contain text only")
+    value = (node.text or "").strip() if node is not None else ""
     if not value:
         raise SECXBRLParseError(f"Missing {label}")
     return value
@@ -194,14 +196,24 @@ def _parse_context(node: ET.Element, namespaces: dict[str, str]) -> XBRLContext:
                 )
             if kind == "explicitMember":
                 axis = _expanded_qname(member.attrib.get("dimension", ""), namespaces, "dimension axis")
-                member_qname = _expanded_qname("".join(member.itertext()), namespaces, "dimension member")
+                member_qname = _expanded_qname(
+                    _required_text(member, "dimension member"),
+                    namespaces,
+                    "dimension member",
+                )
                 dimensions.append(XBRLDimension(axis, member_qname, "EXPLICIT", location))
             else:
                 axis = _expanded_qname(member.attrib.get("dimension", ""), namespaces, "dimension axis")
-                typed_value = next(iter(member), None)
-                typed_xml = ET.tostring(typed_value, encoding="unicode") if typed_value is not None else ""
-                if not typed_xml:
-                    raise SECXBRLParseError(f"Context {context_id!r} has an empty typed dimension")
+                typed_children = list(member)
+                if (
+                    len(typed_children) != 1
+                    or (member.text and member.text.strip())
+                    or (typed_children[0].tail and typed_children[0].tail.strip())
+                ):
+                    raise SECXBRLParseError(
+                        f"Context {context_id!r} has malformed typed dimension content"
+                    )
+                typed_xml = ET.tostring(typed_children[0], encoding="unicode")
                 dimensions.append(XBRLDimension(axis, typed_xml, "TYPED", location))
     return XBRLContext(context_id, scheme, entity_id, period, tuple(dimensions))
 
@@ -214,7 +226,11 @@ def _measures(node: ET.Element | None, namespaces: dict[str, str]) -> tuple[str,
         if item.tag != f"{{{XBRLI_NAMESPACE}}}measure":
             raise SECXBRLParseError("Unit contains unsupported content")
         measures.append(
-            _expanded_qname("".join(item.itertext()), namespaces, "unit measure")
+            _expanded_qname(
+                _required_text(item, "unit measure"),
+                namespaces,
+                "unit measure",
+            )
         )
     return tuple(measures)
 
