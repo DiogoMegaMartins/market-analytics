@@ -66,6 +66,19 @@ def test_parses_duration_instant_dimensions_and_units():
     assert parsed.facts[2].is_nil is True
 
 
+
+def test_rejects_fact_with_both_decimals_and_precision():
+    xml = XML.replace(
+        b'decimals="-6"',
+        b'decimals="-6" precision="6"',
+        1,
+    )
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "both decimals and precision",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
+
 def test_rejects_doctype_and_entity_declarations():
     assert_raises(
         xbrl_instance.SECXBRLParseError,
