@@ -528,15 +528,20 @@ def test_rejects_invalid_nil_lexical_value_on_tuple_with_children():
 
 
 
-def test_rejects_non_xsd_date_lexical_forms():
-    invalid_dates = [
+def test_rejects_unsupported_period_date_representations():
+    unsupported_dates = [
         b"20240101",
         b"2024-W01-1",
         b"2024-1-01",
         b"2024-01-1",
+        # XML Schema date permits timezone suffixes, but the persisted
+        # date-only model cannot preserve their semantics.
         b"2024-01-01Z",
+        # XBRL-XML permits datetime period values, which are not represented
+        # by the current date-only persistence model.
+        b"2024-01-01T00:00:00",
     ]
-    for invalid in invalid_dates:
+    for invalid in unsupported_dates:
         instant_xml = XML.replace(
             b"<instant>2024-06-30</instant>",
             b"<instant>" + invalid + b"</instant>",
