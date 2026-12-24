@@ -143,7 +143,7 @@ def test_rejects_ambiguous_context_period_shapes():
         ).encode()
         assert_raises(
             xbrl_instance.SECXBRLParseError,
-            "invalid or ambiguous period",
+            "unsupported XBRL instance content",
             lambda xml=xml: xbrl_instance.parse_xbrl_instance(xml),
         )
 
@@ -191,5 +191,73 @@ def test_rejects_dimension_local_name_in_wrong_namespace():
     assert_raises(
         xbrl_instance.SECXBRLParseError,
         "unsupported segment content",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
+
+
+def test_rejects_foreign_namespace_context_structure():
+    xml = b"""<xbrli:xbrl
+      xmlns:xbrli="http://www.xbrl.org/2003/instance"
+      xmlns:custom="https://example.test/taxonomy">
+      <xbrli:context id="spoofed">
+        <custom:entity><custom:identifier scheme="https://www.sec.gov/CIK">0000000001</custom:identifier></custom:entity>
+        <xbrli:period><xbrli:instant>2024-12-31</xbrli:instant></xbrli:period>
+      </xbrli:context>
+    </xbrli:xbrl>"""
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "unsupported XBRL instance content",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
+
+
+def test_rejects_foreign_namespace_period_elements():
+    xml = b"""<xbrli:xbrl
+      xmlns:xbrli="http://www.xbrl.org/2003/instance"
+      xmlns:custom="https://example.test/taxonomy">
+      <xbrli:context id="bad">
+        <xbrli:entity><xbrli:identifier scheme="https://www.sec.gov/CIK">0000000001</xbrli:identifier></xbrli:entity>
+        <xbrli:period><custom:instant>2024-12-31</custom:instant></xbrli:period>
+      </xbrli:context>
+    </xbrli:xbrl>"""
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "unsupported XBRL instance content",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
+
+
+def test_ignores_foreign_namespace_unit_and_rejects_fact_reference():
+    xml = b"""<xbrli:xbrl
+      xmlns:xbrli="http://www.xbrl.org/2003/instance"
+      xmlns:custom="https://example.test/taxonomy"
+      xmlns:us-gaap="https://example.test/us-gaap">
+      <xbrli:context id="FY"><xbrli:entity><xbrli:identifier scheme="https://www.sec.gov/CIK">0000000001</xbrli:identifier></xbrli:entity>
+        <xbrli:period><xbrli:instant>2024-12-31</xbrli:instant></xbrli:period></xbrli:context>
+      <custom:unit id="USD"><custom:measure>USD</custom:measure></custom:unit>
+      <us-gaap:Revenue contextRef="FY" unitRef="USD">12</us-gaap:Revenue>
+    </xbrli:xbrl>"""
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "unknown unit",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
+
+
+def test_rejects_foreign_namespace_segment_even_when_xbrli_segment_is_absent():
+    xml = b"""<xbrli:xbrl
+      xmlns:xbrli="http://www.xbrl.org/2003/instance"
+      xmlns:custom="https://example.test/taxonomy">
+      <xbrli:context id="spoofed">
+        <xbrli:entity>
+          <xbrli:identifier scheme="https://www.sec.gov/CIK">0000000001</xbrli:identifier>
+          <custom:segment><custom:explicitMember dimension="custom:Axis">custom:Member</custom:explicitMember></custom:segment>
+        </xbrli:entity>
+        <xbrli:period><xbrli:instant>2024-12-31</xbrli:instant></xbrli:period>
+      </xbrli:context>
+    </xbrli:xbrl>"""
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "unsupported XBRL instance content",
         lambda: xbrl_instance.parse_xbrl_instance(xml),
     )
