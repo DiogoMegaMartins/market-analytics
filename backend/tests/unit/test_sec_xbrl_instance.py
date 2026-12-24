@@ -512,3 +512,16 @@ def test_rejects_child_elements_in_nil_fact():
         "Nil fact must not contain content",
         lambda: xbrl_instance.parse_xbrl_instance(xml),
     )
+
+
+
+def test_rejects_invalid_nil_lexical_value_on_tuple_with_children():
+    xml = XML.replace(
+        b'</xbrl>',
+        b'<us-gaap:Tuple contextRef="Instant2024" xsi:nil="TRUE"><us-gaap:Part>1</us-gaap:Part></us-gaap:Tuple></xbrl>',
+    )
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "invalid xsi:nil",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
