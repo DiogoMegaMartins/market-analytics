@@ -76,7 +76,7 @@ def _local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
-def _xbrli_xbrli_child(parent: ET.Element | None, name: str) -> ET.Element | None:
+def _xbrli_child(parent: ET.Element | None, name: str) -> ET.Element | None:
     if parent is None:
         return None
     expected_tag = f"{{{XBRLI_NAMESPACE}}}{name}"
