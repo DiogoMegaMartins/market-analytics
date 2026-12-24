@@ -200,7 +200,7 @@ def test_rejects_non_whitespace_tail_text_between_unit_measures():
     )
     assert_raises(
         xbrl_instance.SECXBRLParseError,
-        "Unit contains unsupported content",
+        "Unit contains unsupported XBRL instance content",
         lambda: xbrl_instance.parse_xbrl_instance(xml),
     )
 
