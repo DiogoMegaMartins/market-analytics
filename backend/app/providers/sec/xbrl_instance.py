@@ -91,7 +91,13 @@ def _validate_xbrli_children(
     parent: ET.Element, allowed_names: set[str], label: str
 ) -> None:
     allowed_tags = {f"{{{XBRLI_NAMESPACE}}}{name}" for name in allowed_names}
-    if any(child.tag not in allowed_tags for child in parent):
+    if (
+        (parent.text and parent.text.strip())
+        or any(
+            child.tag not in allowed_tags or (child.tail and child.tail.strip())
+            for child in parent
+        )
+    ):
         raise SECXBRLParseError(f"{label} contains unsupported XBRL instance content")
 
 
@@ -239,9 +245,13 @@ def _parse_context(node: ET.Element, namespaces: dict[str, str]) -> XBRLContext:
 def _measures(node: ET.Element | None, namespaces: dict[str, str]) -> tuple[str, ...]:
     if node is None:
         return ()
+    if node.text and node.text.strip():
+        raise SECXBRLParseError("Unit contains unsupported content")
     measures = []
     for item in node:
-        if item.tag != f"{{{XBRLI_NAMESPACE}}}measure":
+        if item.tag != f"{{{XBRLI_NAMESPACE}}}measure" or (
+            item.tail and item.tail.strip()
+        ):
             raise SECXBRLParseError("Unit contains unsupported content")
         measures.append(
             _expanded_qname(
