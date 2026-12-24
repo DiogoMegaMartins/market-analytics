@@ -255,3 +255,11 @@ def test_rejects_candidate_with_decimals_exponent_that_overflows_tolerance():
         observation(), [candidate(decimals="-1000000000")]
     )
     assert result.status == FilingFactMatchStatus.NO_MATCH
+
+
+def test_rejects_non_ascii_iso4217_unit_codes():
+    for invalid_unit in ("ÅBC", "ΑΒΓ", "ＡＢＣ"):
+        result = match_company_facts_observation(
+            observation(unit=invalid_unit), [candidate()]
+        )
+        assert result.status == FilingFactMatchStatus.NO_MATCH
