@@ -90,7 +90,7 @@ def _unit_measure(unit: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
     def expand(part: str) -> str | None:
         if part == "shares" or part == "pure":
             return f"{{{XBRLI_NAMESPACE}}}{part}"
-        if len(part) == 3 and part.isalpha() and part.isupper():
+        if re.fullmatch(r"[A-Z]{3}", part):
             return f"{{{ISO4217_NAMESPACE}}}{part}"
         return None
 
