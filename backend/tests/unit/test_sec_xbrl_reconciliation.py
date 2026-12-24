@@ -238,3 +238,13 @@ def test_decimals_tolerance_accepts_inclusive_boundary_only(
         observation(), [candidate(value=filing_value, decimals="-6")]
     )
     assert result.status == expected_status
+
+
+@pytest.mark.parametrize("decimals", ["inf", "Inf", "1_0", " 1", "1 "])
+def test_rejects_non_xsd_decimals_lexical_values_from_persisted_candidates(
+    decimals: str,
+):
+    result = match_company_facts_observation(
+        observation(), [candidate(decimals=decimals)]
+    )
+    assert result.status == FilingFactMatchStatus.NO_MATCH

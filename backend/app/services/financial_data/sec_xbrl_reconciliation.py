@@ -5,6 +5,7 @@ from __future__ import annotations  # noqa: I001
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
+import re
 from enum import StrEnum
 
 
@@ -125,9 +126,11 @@ def _value_matches(observation: CompanyFactsObservation, candidate: FilingFactCa
         filing_value = Decimal(candidate.value)
         if not filing_value.is_finite() or not observation.value.is_finite():
             return False
-        if candidate.decimals.upper() == "INF":
+        if candidate.decimals == "INF":
             tolerance = Decimal(0)
         else:
+            if not re.fullmatch(r"[+-]?[0-9]+", candidate.decimals):
+                return False
             decimals = int(candidate.decimals)
             tolerance = Decimal(5) * (Decimal(10) ** Decimal(-decimals - 1))
     except (InvalidOperation, ValueError, TypeError):
