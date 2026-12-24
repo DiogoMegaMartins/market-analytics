@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
@@ -46,7 +47,7 @@ def _as_date(value: str | None):
 
 
 def _currency_for_unit(unit: str) -> str | None:
-    return unit if len(unit) == 3 and unit.isalpha() else None
+    return unit if re.fullmatch(r"[A-Z]{3}", unit) else None
 
 
 def _external_key(parts: tuple[Any, ...]) -> str:
