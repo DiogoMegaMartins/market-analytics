@@ -194,7 +194,7 @@ def _expanded_qname(value: str, namespaces: dict[str, str], label: str) -> str:
 
 def _parse_context(node: ET.Element, namespaces: dict[str, str]) -> XBRLContext:
     _validate_xbrli_children(node, {"entity", "period", "scenario"}, "Context")
-    context_id = node.attrib.get("id", "").strip()
+    context_id = node.attrib.get("id", "")
     if not context_id:
         raise SECXBRLParseError("Context has no id")
     _validate_ncname(context_id, "context id")
@@ -356,7 +356,7 @@ def parse_xbrl_instance(xml_bytes: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES)
         raw_id = element.attrib.get("id")
         if raw_id is None:
             continue
-        identifier = _validate_ncname(raw_id.strip(), "id")
+        identifier = _validate_ncname(raw_id, "id")
         if identifier in xml_ids:
             raise SECXBRLParseError(f"Duplicate XML ID: {identifier}")
         xml_ids.add(identifier)
