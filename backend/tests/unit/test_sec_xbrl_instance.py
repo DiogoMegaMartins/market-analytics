@@ -595,3 +595,16 @@ def test_accepts_unicode_xml_ncname_for_context_id_and_reference():
     )
     parsed = xbrl_instance.parse_xbrl_instance(xml)
     assert parsed.facts[0].context_id == "FY\u00c9tude"
+
+
+def test_rejects_whitespace_padded_context_and_unit_ids():
+    malformed_documents = [
+        XML.replace(b'id="FY2024"', b'id=" FY2024 "', 1),
+        XML.replace(b'id="USD"', b'id="USD "', 1),
+    ]
+    for xml in malformed_documents:
+        assert_raises(
+            xbrl_instance.SECXBRLParseError,
+            "Invalid XML NCName",
+            lambda xml=xml: xbrl_instance.parse_xbrl_instance(xml),
+        )
