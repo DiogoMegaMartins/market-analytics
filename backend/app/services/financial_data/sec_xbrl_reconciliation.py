@@ -4,7 +4,7 @@ from __future__ import annotations  # noqa: I001
 
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, DecimalException, InvalidOperation
 import re
 from enum import StrEnum
 
@@ -133,7 +133,7 @@ def _value_matches(observation: CompanyFactsObservation, candidate: FilingFactCa
                 return False
             decimals = int(candidate.decimals)
             tolerance = Decimal(5) * (Decimal(10) ** Decimal(-decimals - 1))
-    except (InvalidOperation, ValueError, TypeError):
+    except (DecimalException, ValueError, TypeError):
         return False
     return abs(filing_value - observation.value) <= tolerance
 
