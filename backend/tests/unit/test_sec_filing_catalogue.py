@@ -4,6 +4,7 @@ import pytest
 
 from app.services.business_quality.sec_filings import (
     SECFilingCatalogueService,
+    _date,
     parse_submission_rows,
 )
 
@@ -19,6 +20,19 @@ def payload():
     }, "files": []}}
 
 
+def test_sec_submission_dates_require_date_only_lexical_form():
+    assert _date("2024-01-31") == date(2024, 1, 31)
+    for value in (
+        "20240131",
+        "2024-W05-3",
+        "2024-1-31",
+        "2024-01-31T00:00:00",
+        20240131,
+        None,
+    ):
+        assert _date(value) is None
+
+
 def test_parse_sec_filings_and_construct_archive_urls():
     rows = parse_submission_rows(payload(), cik="789019")
     assert len(rows) == 3
@@ -26,6 +40,15 @@ def test_parse_sec_filings_and_construct_archive_urls():
     assert rows[0].filing_date == date(2023, 7, 27)
     assert rows[0].primary_document_url.endswith("/a.htm")
     assert len(rows[0].record_hash) == 64
+
+
+def test_invalid_filing_date_rows_are_skipped():
+    data = payload()
+    data["filings"]["recent"]["filingDate"][0] = "20230727"
+    data["filings"]["recent"]["filingDate"][1] = 20240202
+    rows = parse_submission_rows(data, cik="789019")
+    assert len(rows) == 1
+    assert rows[0].accession_number.endswith("000030")
 
 
 def test_filter_by_filing_date_and_form():
