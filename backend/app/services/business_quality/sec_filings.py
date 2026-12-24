@@ -5,11 +5,11 @@ filing text has been downloaded, parsed, or converted into scored evidence.
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import date
 from hashlib import sha256
-import re
 from typing import Any
 
 from app.providers.sec.client import SECClient
