@@ -248,3 +248,10 @@ def test_rejects_non_xsd_decimals_lexical_values_from_persisted_candidates(
         observation(), [candidate(decimals=decimals)]
     )
     assert result.status == FilingFactMatchStatus.NO_MATCH
+
+
+def test_rejects_candidate_with_decimals_exponent_that_overflows_tolerance():
+    result = match_company_facts_observation(
+        observation(), [candidate(decimals="-1000000000")]
+    )
+    assert result.status == FilingFactMatchStatus.NO_MATCH
