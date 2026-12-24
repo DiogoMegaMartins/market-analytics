@@ -155,3 +155,41 @@ def test_rejects_non_schema_xsi_nil_boolean_lexical_values():
         "invalid xsi:nil",
         lambda: xbrl_instance.parse_xbrl_instance(xml),
     )
+
+
+def test_rejects_unclassified_context_segment_content():
+    xml = b"""<xbrli:xbrl
+      xmlns:xbrli="http://www.xbrl.org/2003/instance"
+      xmlns:custom="https://example.test/taxonomy">
+      <xbrli:context id="unclassified">
+        <xbrli:entity>
+          <xbrli:identifier scheme="https://www.sec.gov/CIK">0000000001</xbrli:identifier>
+          <xbrli:segment><custom:BusinessUnit>Cloud</custom:BusinessUnit></xbrli:segment>
+        </xbrli:entity>
+        <xbrli:period><xbrli:instant>2024-12-31</xbrli:instant></xbrli:period>
+      </xbrli:context>
+    </xbrli:xbrl>"""
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "unsupported segment content",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
+
+
+def test_rejects_dimension_local_name_in_wrong_namespace():
+    xml = b"""<xbrli:xbrl
+      xmlns:xbrli="http://www.xbrl.org/2003/instance"
+      xmlns:custom="https://example.test/taxonomy">
+      <xbrli:context id="unclassified">
+        <xbrli:entity>
+          <xbrli:identifier scheme="https://www.sec.gov/CIK">0000000001</xbrli:identifier>
+          <xbrli:segment><custom:explicitMember dimension="custom:Axis">custom:Member</custom:explicitMember></xbrli:segment>
+        </xbrli:entity>
+        <xbrli:period><xbrli:instant>2024-12-31</xbrli:instant></xbrli:period>
+      </xbrli:context>
+    </xbrli:xbrl>"""
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "unsupported segment content",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
