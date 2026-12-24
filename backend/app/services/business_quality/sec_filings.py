@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import date
 from hashlib import sha256
+import re
 from typing import Any
 
 from app.providers.sec.client import SECClient
@@ -41,7 +42,7 @@ class SECFilingRecord:
 
 
 def _date(value: Any) -> date | None:
-    if not isinstance(value, str) or not value:
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
         return None
     try:
         return date.fromisoformat(value)
