@@ -111,6 +111,21 @@ def _required_text(node: ET.Element | None, label: str) -> str:
     return value
 
 
+def _validate_ncname(value: str, label: str) -> str:
+    """Validate an XML NCName used by XBRL ID and IDREF attributes."""
+    if not value or ":" in value:
+        raise SECXBRLParseError(f"Invalid XML NCName for {label}: {value!r}")
+    try:
+        parsed = ET.fromstring(f"<{value}/>")
+    except ET.ParseError as exc:
+        raise SECXBRLParseError(
+            f"Invalid XML NCName for {label}: {value!r}"
+        ) from exc
+    if parsed.tag != value:
+        raise SECXBRLParseError(f"Invalid XML NCName for {label}: {value!r}")
+    return value
+
+
 def _parse_date(value: str, label: str) -> date:
     # The persisted period model is date-only. Although XML Schema date
     # permits timezone suffixes and XBRL-XML also permits datetime period
@@ -182,6 +197,7 @@ def _parse_context(node: ET.Element, namespaces: dict[str, str]) -> XBRLContext:
     context_id = node.attrib.get("id", "").strip()
     if not context_id:
         raise SECXBRLParseError("Context has no id")
+    _validate_ncname(context_id, "context id")
     entity = _xbrli_child(node, "entity")
     identifier = _xbrli_child(entity, "identifier") if entity is not None else None
     if entity is not None:
@@ -290,6 +306,7 @@ def _parse_unit(node: ET.Element, namespaces: dict[str, str]) -> XBRLUnit:
     unit_id = node.attrib.get("id", "").strip()
     if not unit_id:
         raise SECXBRLParseError("Unit has no id")
+    _validate_ncname(unit_id, "unit id")
     divide = _xbrli_child(node, "divide")
     if divide is not None and _xbrli_child(node, "measure") is not None:
         raise SECXBRLParseError(f"Unit {unit_id!r} mixes measures and divide")
@@ -332,6 +349,18 @@ def parse_xbrl_instance(xml_bytes: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES)
     if root.tag != f"{{{XBRLI_NAMESPACE}}}xbrl":
         raise SECXBRLParseError("Document root is not an XBRL instance")
 
+    # XML ID values are NCNames and must be unique across the document,
+    # not merely within the context or unit element type.
+    xml_ids: set[str] = set()
+    for element in root.iter():
+        raw_id = element.attrib.get("id")
+        if raw_id is None:
+            continue
+        identifier = _validate_ncname(raw_id.strip(), "id")
+        if identifier in xml_ids:
+            raise SECXBRLParseError(f"Duplicate XML ID: {identifier}")
+        xml_ids.add(identifier)
+
     contexts: dict[str, XBRLContext] = {}
     units: dict[str, XBRLUnit] = {}
     root_children = set(root)
@@ -367,6 +396,7 @@ def parse_xbrl_instance(xml_bytes: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES)
         context_id = node.attrib.get("contextRef")
         if not context_id or node.tag in structural:
             continue
+        _validate_ncname(context_id, "contextRef")
         nil = node.attrib.get("{http://www.w3.org/2001/XMLSchema-instance}nil", "false")
         if nil not in {"true", "false", "1", "0"}:
             raise SECXBRLParseError("Fact has an invalid xsi:nil value")
@@ -377,6 +407,8 @@ def parse_xbrl_instance(xml_bytes: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES)
         if context_id not in contexts:
             raise SECXBRLParseError(f"Fact references unknown context: {context_id}")
         unit_id = node.attrib.get("unitRef")
+        if unit_id is not None:
+            _validate_ncname(unit_id, "unitRef")
         if unit_id is not None and unit_id not in units:
             raise SECXBRLParseError(f"Fact references unknown unit: {unit_id}")
         if nil in {"true", "1"} and node.text is not None:
