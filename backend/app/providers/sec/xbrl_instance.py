@@ -223,6 +223,8 @@ def _parse_unit(node: ET.Element, namespaces: dict[str, str]) -> XBRLUnit:
     if not unit_id:
         raise SECXBRLParseError("Unit has no id")
     divide = _xbrli_child(node, "divide")
+    if divide is not None and _xbrli_child(node, "measure") is not None:
+        raise SECXBRLParseError(f"Unit {unit_id!r} mixes measures and divide")
     if divide is None:
         measures = _measures(node, namespaces)
         if not measures:
