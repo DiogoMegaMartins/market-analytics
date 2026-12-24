@@ -122,7 +122,9 @@ def _expanded_qname(value: str, namespaces: dict[str, str], label: str) -> str:
         raise SECXBRLParseError(f"Invalid QName lexical value for {label}: {lexical!r}")
     if ":" in lexical:
         prefix, local = lexical.split(":", 1)
-        namespace = namespaces.get(prefix)
+        namespace = namespaces.get(prefix) or (
+            "http://www.w3.org/XML/1998/namespace" if prefix == "xml" else None
+        )
         if not namespace or not local or any(char.isspace() for char in lexical):
             raise SECXBRLParseError(f"Unbound or invalid QName for {label}: {lexical!r}")
     else:
@@ -134,7 +136,7 @@ def _expanded_qname(value: str, namespaces: dict[str, str], label: str) -> str:
     # including Unicode name characters, rather than approximating it with ASCII.
     declarations = " ".join(
         f"xmlns{':' + prefix if prefix else ''}={quoteattr(uri)}"
-        for prefix, uri in namespaces.items()
+        for prefix, uri in {**namespaces, "xml": "http://www.w3.org/XML/1998/namespace"}.items()
     )
     try:
         ET.fromstring(f"<qname-check {declarations}><{lexical}/></qname-check>")
