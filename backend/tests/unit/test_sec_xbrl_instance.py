@@ -294,3 +294,28 @@ def test_rejects_nested_xbrli_unit_inside_extension_element():
         "direct child of the instance root",
         lambda: xbrl_instance.parse_xbrl_instance(xml),
     )
+
+
+def test_rejects_clark_notation_as_dimension_qname_lexical_value():
+    xml = XML.replace(
+        b'dimension="us-gaap:StatementBusinessSegmentsAxis"',
+        b'dimension="{http://fasb.org/us-gaap/2024}StatementBusinessSegmentsAxis"',
+    )
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "Invalid QName lexical value",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
+
+
+def test_rejects_multiple_colons_in_qname_lexical_value():
+    xml = XML.replace(
+        b"iso4217:USD",
+        b"iso4217:currency:USD",
+        1,
+    )
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "Invalid QName lexical value",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
