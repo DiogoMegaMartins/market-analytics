@@ -563,3 +563,35 @@ def test_rejects_unsupported_period_date_representations():
             "Invalid startDate",
             lambda xml=start_xml: xbrl_instance.parse_xbrl_instance(xml),
         )
+
+
+def test_rejects_invalid_xml_ids_and_idrefs():
+    malformed_documents = [
+        XML.replace(b'id="FY2024"', b'id="FY 2024"', 1),
+        XML.replace(b'id="USD"', b'id="1USD"', 1),
+        XML.replace(b'contextRef="FY2024"', b'contextRef="FY 2024"', 1),
+        XML.replace(b'unitRef="USD"', b'unitRef="USD:currency"', 1),
+    ]
+    for xml in malformed_documents:
+        assert_raises(
+            xbrl_instance.SECXBRLParseError,
+            "Invalid XML NCName",
+            lambda xml=xml: xbrl_instance.parse_xbrl_instance(xml),
+        )
+
+
+def test_rejects_duplicate_xml_ids_across_context_and_unit_elements():
+    xml = XML.replace(b'id="FY2024"', b'id="USD"', 1)
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "Duplicate XML ID",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
+
+
+def test_accepts_unicode_xml_ncname_for_context_id_and_reference():
+    xml = XML.replace(b'id="FY2024"', 'id="FY\u00c9tude"'.encode(), 1).replace(
+        b'contextRef="FY2024"', 'contextRef="FY\u00c9tude"'.encode(), 1
+    )
+    parsed = xbrl_instance.parse_xbrl_instance(xml)
+    assert parsed.facts[0].context_id == "FY\u00c9tude"
