@@ -86,6 +86,14 @@ def _xbrli_child(parent: ET.Element | None, name: str) -> ET.Element | None:
     return matches[0] if matches else None
 
 
+def _validate_xbrli_children(
+    parent: ET.Element, allowed_names: set[str], label: str
+) -> None:
+    allowed_tags = {f"{{{XBRLI_NAMESPACE}}}{name}" for name in allowed_names}
+    if any(child.tag not in allowed_tags for child in parent):
+        raise SECXBRLParseError(f"{label} contains unsupported XBRL instance content")
+
+
 def _required_text(node: ET.Element | None, label: str) -> str:
     value = "".join(node.itertext()).strip() if node is not None else ""
     if not value:
@@ -120,11 +128,14 @@ def _expanded_qname(value: str, namespaces: dict[str, str], label: str) -> str:
 
 
 def _parse_context(node: ET.Element, namespaces: dict[str, str]) -> XBRLContext:
+    _validate_xbrli_children(node, {"entity", "period", "scenario"}, "Context")
     context_id = node.attrib.get("id", "").strip()
     if not context_id:
         raise SECXBRLParseError("Context has no id")
     entity = _xbrli_child(node, "entity")
     identifier = _xbrli_child(entity, "identifier") if entity is not None else None
+    if entity is not None:
+        _validate_xbrli_children(entity, {"identifier", "segment"}, "Context entity")
     if identifier is None:
         raise SECXBRLParseError(f"Context {context_id!r} has no entity identifier")
     scheme = identifier.attrib.get("scheme", "").strip()
@@ -132,6 +143,7 @@ def _parse_context(node: ET.Element, namespaces: dict[str, str]) -> XBRLContext:
     period_node = _xbrli_child(node, "period")
     if period_node is None:
         raise SECXBRLParseError(f"Context {context_id!r} has no period")
+    _validate_xbrli_children(period_node, {"instant", "startDate", "endDate"}, "Context period")
     period_children = [child.tag for child in period_node]
     instant_tag = f"{{{XBRLI_NAMESPACE}}}instant"
     start_tag = f"{{{XBRLI_NAMESPACE}}}startDate"
@@ -206,6 +218,7 @@ def _measures(node: ET.Element | None, namespaces: dict[str, str]) -> tuple[str,
 
 
 def _parse_unit(node: ET.Element, namespaces: dict[str, str]) -> XBRLUnit:
+    _validate_xbrli_children(node, {"measure", "divide"}, "Unit")
     unit_id = node.attrib.get("id", "").strip()
     if not unit_id:
         raise SECXBRLParseError("Unit has no id")
@@ -215,6 +228,7 @@ def _parse_unit(node: ET.Element, namespaces: dict[str, str]) -> XBRLUnit:
         if not measures:
             raise SECXBRLParseError(f"Unit {unit_id!r} has no measure")
         return XBRLUnit(unit_id, measures)
+    _validate_xbrli_children(divide, {"unitNumerator", "unitDenominator"}, "Unit divide")
     numerator_node = _xbrli_child(divide, "unitNumerator")
     denominator_node = _xbrli_child(divide, "unitDenominator")
     numerator = _measures(numerator_node, namespaces)
