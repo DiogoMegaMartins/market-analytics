@@ -76,7 +76,7 @@ def parse_submission_rows(payload: dict[str, Any], *, cik: str,
             or not re.fullmatch(r"[0-9]{10}-[0-9]{2}-[0-9]{6}", accession)
             or accession[:10] != padded
             or not isinstance(document, str)
-            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*\\.[A-Za-z0-9]+", document)
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9]+", document)
             or ".." in document
         ):
             continue
