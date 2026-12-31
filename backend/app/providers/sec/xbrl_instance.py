@@ -393,9 +393,9 @@ def parse_xbrl_instance(xml_bytes: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES)
         for name in ("explicitMember", "typedMember")
     }
     for node in root.iter():
-        context_id = node.attrib.get("contextRef")
-        if not context_id or node.tag in structural:
+        if node.tag in structural or "contextRef" not in node.attrib:
             continue
+        context_id = node.attrib["contextRef"]
         _validate_ncname(context_id, "contextRef")
         nil = node.attrib.get("{http://www.w3.org/2001/XMLSchema-instance}nil", "false")
         if nil not in {"true", "false", "1", "0"}:
