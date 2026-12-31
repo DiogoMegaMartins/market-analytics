@@ -127,6 +127,15 @@ def test_rejects_oversized_document():
     )
 
 
+def test_rejects_empty_fact_context_reference():
+    xml = XML.replace(b'contextRef="FY2024"', b'contextRef=""', 1)
+    assert_raises(
+        xbrl_instance.SECXBRLParseError,
+        "Invalid XML NCName",
+        lambda: xbrl_instance.parse_xbrl_instance(xml),
+    )
+
+
 def test_rejects_unknown_context_reference():
     xml = b'<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:us-gaap="urn:us-gaap"><us-gaap:Revenue contextRef="missing">12</us-gaap:Revenue></xbrli:xbrl>'
     assert_raises(
