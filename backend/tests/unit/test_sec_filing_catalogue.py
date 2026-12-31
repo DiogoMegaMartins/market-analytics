@@ -81,3 +81,44 @@ async def test_catalogue_collects_recent_and_historical_shards():
         cik="789019", filed_from=date(2010, 1, 1), filed_to=date(2012, 12, 31), forms=("10-K",))
     assert result["filing_count"] == 1
     assert result["shards_fetched"] == ["old.json"]
+
+
+
+@pytest.mark.parametrize(
+    "accession",
+    [
+        "000078901923000010",
+        "0000789019-23-00001",
+        "0000789019-23-000010-extra",
+        "0000320193-23-000010",
+        78901923000010,
+    ],
+)
+def test_invalid_or_foreign_accessions_are_skipped(accession):
+    data = payload()
+    data["filings"]["recent"]["accessionNumber"] = [accession]
+    for field in ("filingDate", "reportDate", "acceptanceDateTime", "form", "primaryDocument"):
+        data["filings"]["recent"][field] = [data["filings"]["recent"][field][0]]
+    assert parse_submission_rows(data, cik="789019") == []
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        "../outside.htm",
+        r"..\\outside.htm",
+        r"folder\\filing.htm",
+        "%2e%2e%2foutside.htm",
+        "https://example.test/filing.htm",
+        "filing.htm?next=outside",
+        "filing.htm#fragment",
+        "",
+    ],
+)
+def test_unsafe_primary_document_names_are_skipped(document):
+    data = payload()
+    data["filings"]["recent"]["accessionNumber"] = [data["filings"]["recent"]["accessionNumber"][0]]
+    for field in ("filingDate", "reportDate", "acceptanceDateTime", "form"):
+        data["filings"]["recent"][field] = [data["filings"]["recent"][field][0]]
+    data["filings"]["recent"]["primaryDocument"] = [document]
+    assert parse_submission_rows(data, cik="789019") == []

@@ -71,9 +71,16 @@ def parse_submission_rows(payload: dict[str, Any], *, cik: str,
             continue
         if filed_from and filing_date < filed_from or filed_to and filing_date > filed_to:
             continue
-        accession_nodash = str(accession).replace("-", "")
-        if not accession_nodash.isdigit() or "/" in str(document) or ".." in str(document):
+        if (
+            not isinstance(accession, str)
+            or not re.fullmatch(r"[0-9]{10}-[0-9]{2}-[0-9]{6}", accession)
+            or accession[:10] != padded
+            or not isinstance(document, str)
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9]+", document)
+            or ".." in document
+        ):
             continue
+        accession_nodash = accession.replace("-", "")
         base = f"https://www.sec.gov/Archives/edgar/data/{int(padded)}/{accession_nodash}"
         records.append(SECFilingRecord(
             cik=padded, accession_number=str(accession), form=str(form),
